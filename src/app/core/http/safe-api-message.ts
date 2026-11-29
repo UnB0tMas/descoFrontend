@@ -31,6 +31,9 @@ export function safeApiMessage(
     return 'No se pudo conectar al sistema.';
   }
   if (status === 401) {
+    if (code?.trim().toUpperCase() === 'CREDENCIALES_INVALIDAS') {
+      return 'El usuario o la contraseña no son válidos.';
+    }
     return 'Su sesión no es válida. Inicie sesión nuevamente.';
   }
   if (status === 403) {

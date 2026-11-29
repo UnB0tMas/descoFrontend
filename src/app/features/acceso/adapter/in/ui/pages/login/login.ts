@@ -1,8 +1,12 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  ElementRef,
+  afterRenderEffect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import {
   FormBuilder,
@@ -13,14 +17,17 @@ import { Router, RouterLink } from '@angular/router';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import {
   faArrowRight,
+  faCircleExclamation,
   faEye,
   faEyeSlash,
   faLock,
   faUser,
 } from '@fortawesome/free-solid-svg-icons';
 import { finalize } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { mapOpenApiError } from '../../../../../../../infrastructure/openapi/openapi-http-error.mapper';
+import { RenderAvailabilityService } from '../../../../../../../core/availability/render-availability.service';
 import { ToastService } from '../../../../../../../shared/feedback/toast-center/toast.service';
 import { FormErrorComponent } from '../../../../../../../shared/forms/form-error/form-error';
 import { LoginUseCase } from '../../../../../application/use-case/login.use-case';
@@ -47,11 +54,15 @@ export class LoginPage {
   private readonly flow = inject(AuthFlowStore);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly availability = inject(RenderAvailabilityService);
+  private readonly errorDialog = viewChild<ElementRef<HTMLDialogElement>>('errorDialog');
 
   readonly loading = signal(false);
   readonly passwordVisible = signal(false);
   readonly errorMessage = signal<string | null>(null);
 
+  readonly errorIcon = faCircleExclamation;
   readonly userIcon = faUser;
   readonly lockIcon = faLock;
   readonly continueIcon = faArrowRight;
@@ -75,10 +86,43 @@ export class LoginPage {
     ],
   });
 
+  constructor() {
+    // El tiempo empieza al mostrar el diálogo, no al recibir el HTTP.
+    // Si el loader global está activo, la alerta espera sin cubrirlo.
+    afterRenderEffect((onCleanup) => {
+      const message = this.errorMessage();
+      const blocked = this.availability.blocking();
+      const dialog = this.errorDialog()?.nativeElement;
+      if (!dialog?.isConnected) return;
+      if (!message || blocked) {
+        if (dialog.open) dialog.close();
+        return;
+      }
+      if (!dialog.open) dialog.showModal();
+      const timer = setTimeout(() => this.dismissError(), 3000);
+      onCleanup(() => clearTimeout(timer));
+    });
+    this.destroyRef.onDestroy(() => {
+      const dialog = this.errorDialog()?.nativeElement;
+      if (dialog?.open) dialog.close();
+    });
+  }
+
+  dismissError(): void {
+    this.errorMessage.set(null);
+    const dialog = this.errorDialog()?.nativeElement;
+    if (dialog?.open) dialog.close();
+  }
+
+  onErrorCancel(event: Event): void {
+    event.preventDefault();
+    this.dismissError();
+  }
+
   submit(): void {
     this.form.markAllAsTouched();
 
-    if (this.form.invalid || this.loading()) {
+    if (this.form.invalid || this.loading() || this.errorMessage() !== null) {
       return;
     }
 
@@ -89,6 +133,7 @@ export class LoginPage {
       .execute(this.form.getRawValue())
       .pipe(
         finalize(() => this.loading.set(false)),
+        takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
         next: (result) => {
@@ -150,10 +195,6 @@ export class LoginPage {
             mapOpenApiError(error).message;
 
           this.errorMessage.set(message);
-          this.toast.error(
-            'No se pudo iniciar sesión',
-            message,
-          );
         },
       });
   }

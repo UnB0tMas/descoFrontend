@@ -4,14 +4,21 @@
       <h1>Iniciar sesión</h1>
     </header>
 
-    @if (errorMessage()) {
-      <div
-        class="auth-inline-error"
-        role="alert"
-      >
-        {{ errorMessage() }}
-      </div>
-    }
+    <dialog #errorDialog class="login-error-dialog"
+      aria-labelledby="login-error-title" aria-describedby="login-error-message"
+      (cancel)="onErrorCancel($event)">
+      @if (errorMessage(); as message) {
+        <div class="login-error-content">
+          <div class="login-error-icon" aria-hidden="true">
+            <fa-icon [icon]="errorIcon" />
+          </div>
+          <h2 id="login-error-title">No se pudo iniciar sesión</h2>
+          <p id="login-error-message">{{ message }}</p>
+          <button type="button" class="login-error-button" (click)="dismissError()">Entendido</button>
+          <div class="login-error-progress" aria-hidden="true"><span></span></div>
+        </div>
+      }
+    </dialog>
 
     <form
       class="auth-login-form"
@@ -114,7 +121,7 @@
       <button
         type="submit"
         class="auth-primary-button"
-        [disabled]="loading()"
+        [disabled]="loading() || errorMessage() !== null"
         [attr.aria-busy]="loading()"
       >
         @if (loading()) {

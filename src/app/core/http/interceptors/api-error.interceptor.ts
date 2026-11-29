@@ -25,15 +25,13 @@ export const apiErrorInterceptor: HttpInterceptorFn = (request, next) =>
       const candidate =
         typeof payload?.mensaje === 'string' ? payload.mensaje : null;
 
+      const code = typeof payload?.codigo === 'string'
+        ? payload.codigo
+        : error.status === 0 ? 'SERVICIO_NO_DISPONIBLE' : 'ERROR_HTTP';
       const normalized: ApiError = {
         status: error.status,
-        code:
-          typeof payload?.codigo === 'string'
-            ? payload.codigo
-            : error.status === 0
-              ? 'SERVICIO_NO_DISPONIBLE'
-              : 'ERROR_HTTP',
-        message: safeApiMessage(error.status, candidate),
+        code,
+        message: safeApiMessage(error.status, candidate, code),
         correlationId:
           typeof payload?.correlacionId === 'string'
             ? payload.correlacionId
