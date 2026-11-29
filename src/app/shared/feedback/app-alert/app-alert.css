@@ -19,6 +19,14 @@
 .app-alert-overlay:not([open]) { display: none; }
 .app-alert-overlay[open] { display: flex; }
 
+/* Superficie coherente en tema claro y oscuro. */
+.app-alert-panel { background: var(--desco-surface); border-color: var(--desco-border); color: var(--desco-text); }
+.app-alert-panel .app-alert-title { color: var(--desco-text); }
+.app-alert-panel .app-alert-message { color: var(--desco-text-muted); }
+.app-alert-panel .app-alert-dismiss { color: var(--desco-text-muted); }
+.app-alert-panel .app-alert-cancel { background: var(--desco-surface-soft); border-color: var(--desco-border); color: var(--desco-text); }
+.app-alert-panel .app-alert-cancel:hover, .app-alert-panel .app-alert-dismiss:hover { background: var(--desco-surface-hover); }
+
 /* Variante de cierre de sesión; no altera los demás avisos. */
 .app-alert-logout-dialog {
   position: relative;

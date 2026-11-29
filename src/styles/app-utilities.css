@@ -1480,3 +1480,18 @@ input[type='checkbox'].desco-checkbox:disabled { opacity: .55; cursor: not-allow
   input[type='checkbox'].desco-checkbox { appearance: auto; -webkit-appearance: checkbox; }
   input[type='checkbox'].desco-checkbox::after { display: none; }
 }
+
+/* Jerarquía de diálogos nativos: solo el último queda nítido. */
+dialog:modal.desco-modal-underlay {
+  filter: blur(3px) brightness(.72);
+  pointer-events: none;
+}
+dialog.app-alert-overlay::backdrop {
+  background: var(--desco-overlay, rgb(0 0 0 / .55));
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+}
+@media (prefers-reduced-transparency: reduce) {
+  dialog:modal.desco-modal-underlay { filter: brightness(.72); }
+  dialog.app-alert-overlay::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

@@ -18,7 +18,13 @@ export function isUpResponse(status: number, body: unknown): boolean {
 }
 
 export function isAvailabilityFailure(error: unknown): boolean {
-  const status = typeof error === 'object' && error !== null && 'status' in error
-    ? error.status : undefined;
+  if (typeof error !== 'object' || error === null) return false;
+  const record = error as Record<string, unknown>;
+  const payload = record['error'];
+  const code = record['code'] ?? (typeof payload === 'object' && payload !== null
+    ? (payload as Record<string, unknown>)['codigo'] : undefined);
+  // Un 503 del validador externo no significa que Spring Boot esté caído.
+  if (code === 'CORREO_VERIFICACION_NO_DISPONIBLE') return false;
+  const status = record['status'];
   return status === 0 || status === 502 || status === 503 || status === 504;
 }

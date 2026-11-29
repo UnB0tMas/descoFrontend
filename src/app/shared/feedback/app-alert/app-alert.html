@@ -1,9 +1,10 @@
-<dialog #dialog class="app-alert-overlay fixed inset-0 items-center justify-center p-4"
+<dialog #dialog class="app-alert-overlay fixed inset-0 items-center justify-center p-4" role="alertdialog" aria-modal="true"
+  [attr.aria-describedby]="alertService.current() ? 'alert-message-' + alertService.current()?.id : null"
   [attr.aria-labelledby]="alertService.current() ? 'alert-title-' + alertService.current()?.id : null"
   (cancel)="onCancel($event)" (click)="onBackdropClick($event)">
   @if (alertService.current(); as alert) {
     <section
-      class="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/20"
+      class="app-alert-panel w-full max-w-md overflow-hidden rounded-3xl border shadow-2xl shadow-slate-950/20"
       [class.app-alert-logout-dialog]="alert.config.tone === 'danger'"
       (click)="$event.stopPropagation()"
     >
@@ -35,7 +36,7 @@
           {{ alert.config.title }}
         </h2>
 
-        <p class="app-alert-message mt-2 text-sm leading-6 text-slate-600">
+        <p class="app-alert-message mt-2 text-sm leading-6 text-slate-600" [id]="'alert-message-' + alert.id">
           {{ alert.config.message }}
         </p>
       </div>
@@ -53,7 +54,7 @@
 
         <button
           type="button"
-          class="btn rounded-xl border-0"
+          class="btn rounded-xl border-0" autofocus
           [class]="confirmClass(alert.config.tone)"
           (click)="confirm()"
         >

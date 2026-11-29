@@ -1,5 +1,8 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { catchError, throwError } from 'rxjs';
+import { inject } from '@angular/core';
+import { AppAlertService } from '../../../shared/feedback/app-alert/app-alert.service';
+import { emailValidationAlert } from '../email-validation-alert';
 
 import { safeApiMessage } from '../safe-api-message';
 import { ApiError } from '../models/api-error.model';
@@ -11,8 +14,9 @@ interface BackendErrorEnvelope {
   fechaHoraUtc?: unknown;
 }
 
-export const apiErrorInterceptor: HttpInterceptorFn = (request, next) =>
-  next(request).pipe(
+export const apiErrorInterceptor: HttpInterceptorFn = (request, next) => {
+  const alerts = inject(AppAlertService);
+  return next(request).pipe(
     catchError((error: unknown) => {
       if (!(error instanceof HttpErrorResponse)) {
         return throwError(() => error);
@@ -43,6 +47,9 @@ export const apiErrorInterceptor: HttpInterceptorFn = (request, next) =>
         details: null,
       };
 
+      const alert = emailValidationAlert(code);
+      if (alert) void alerts.open(alert);
       return throwError(() => normalized);
     }),
   );
+};

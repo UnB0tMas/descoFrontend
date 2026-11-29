@@ -5,7 +5,6 @@ import {
 } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 
-import { AppAlertComponent } from '../../feedback/app-alert/app-alert';
 import { ToastCenterComponent } from '../../feedback/toast-center/toast-center';
 import { ScreenLoadingComponent } from '../../data-display/screen-loading/screen-loading';
 import { SidebarComponent } from '../sidebar/sidebar';
@@ -19,7 +18,6 @@ import { TopbarComponent } from '../topbar/topbar';
     SidebarComponent,
     TopbarComponent,
     ToastCenterComponent,
-    AppAlertComponent,
     ScreenLoadingComponent,
   ],
   templateUrl: './app-shell.html',

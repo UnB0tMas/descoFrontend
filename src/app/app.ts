@@ -3,11 +3,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationCancel, NavigationCancellationCode, NavigationEnd, NavigationError, NavigationSkipped, NavigationStart, Router, RouterOutlet } from '@angular/router';
 import { RenderAvailabilityService } from './core/availability/render-availability.service';
 import { RenderLoaderComponent } from './core/availability/render-loader';
+import { AppAlertComponent } from './shared/feedback/app-alert/app-alert';
+import { DialogHierarchyService } from './shared/feedback/dialog-lifecycle/dialog-hierarchy.service';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, RenderLoaderComponent],
+  imports: [RouterOutlet, RenderLoaderComponent, AppAlertComponent],
   templateUrl: './app.html',
   styleUrl: './app.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,6 +28,7 @@ export class App {
   private fallbackRequested = false;
 
   constructor() {
+    inject(DialogHierarchyService).start();
     // El router se inicia manualmente en DEV y PROD.
     if (!this.availability.enabled) { this.router.initialNavigation(); return; }
     // No mostrar una ruta intermedia: mantener la máscara inicial hasta resolver sesión, guards y redirecciones.

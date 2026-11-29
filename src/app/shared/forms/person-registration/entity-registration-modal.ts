@@ -14,6 +14,7 @@ import {
 import { IdentityResolution, IdentityResolverService, IdentityTarget } from '../../identity/identity-resolver.service';
 import { emptyPersonIdentityLocks, PersonIdentityLocks, personIdentityLocks } from '../../identity/person-identity-locks';
 import { mapOpenApiError } from '../../../infrastructure/openapi/openapi-http-error.mapper';
+import { emailValidationAlert } from '../../../core/http/email-validation-alert';
 
 export type EntityKind = 'PERSONA' | 'EMPRESA';
 export interface EntityDraft {
@@ -553,7 +554,11 @@ export class EntityRegistrationModalComponent {
         if (!Number.isSafeInteger(id) || id <= 0) { this.warning.set('No se confirmó el registro.'); return; }
         this.finish({id,unchanged:false,data});
       },
-      error: error => this.warning.set(mapOpenApiError(error).message),
+      error: error => {
+        const mapped = mapOpenApiError(error);
+        // El interceptor ya muestra el aviso modal. El formulario permanece abierto.
+        if (!emailValidationAlert(mapped.code)) this.warning.set(mapped.message);
+      },
       });
     } catch (error) {
       this.saving.set(false);

@@ -4,6 +4,7 @@
   [attr.aria-hidden]="showLoading() || initialNavigationPending() || initialNavigationFailed() ? 'true' : null">
   <router-outlet />
 </div>
+<app-alert />
 @if (showLoading()) {
   <app-render-loader [reconnecting]="!initialNavigationPending()" />
 } @else if (initialNavigationFailed()) {
