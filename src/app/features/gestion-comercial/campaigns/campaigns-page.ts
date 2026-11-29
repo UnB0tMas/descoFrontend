@@ -1,3 +1,4 @@
+import { receptionStatus, receptionStatusLabel } from './campaign-sale-reception-status';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -100,7 +101,8 @@ export class CampaignsPage implements OnInit {
   readonly participantsSearch = signal('');
   readonly activeTab = signal<'general' | 'participantes' | 'venta'>('general');
   readonly saleSearch = signal('');
-  readonly saleStatus = signal<'todos' | 'pendientes' | 'completos'>('todos');
+  readonly saleStatus = signal<'todos' | 'pendientes' | 'confirmar' | 'completos'>('todos');
+  readonly pendingConfirmations = computed(() => (this.saleConfig()?.socios ?? []).filter(s => receptionStatus(s) === 'confirmar').length);
   readonly selectedSalePartnerId = signal<number | null>(null);
   readonly indicatorStart = signal('');
   readonly indicatorEnd = signal('');
@@ -170,8 +172,10 @@ export class CampaignsPage implements OnInit {
     const query = this.saleSearch().trim().toLocaleLowerCase('es');
     const match = !query || `${s.socioNombre} ${s.documento}`.toLocaleLowerCase('es').includes(query);
     const filter = this.saleStatus();
-    return match && (filter === 'todos' || filter === 'completos' && s.devueltas >= s.asignadas
-      || filter === 'pendientes' && s.devueltas < s.asignadas);
+    const state = receptionStatus(s);
+    return match && (filter === 'todos' || filter === 'completos' && state === 'confirmada'
+      || filter === 'confirmar' && state === 'confirmar'
+      || filter === 'pendientes' && state !== 'confirmada');
   }));
   readonly selectedSalePartner = computed(() => (this.saleConfig()?.socios ?? [])
     .find(s => s.participacionId === this.selectedSalePartnerId()) ?? null);
@@ -280,6 +284,8 @@ export class CampaignsPage implements OnInit {
       this.indicatorEnd.set('');
       this.indicatorVariety.set(null);
       const tab = this.route.snapshot.queryParamMap.get('tab');
+      this.saleStatus.set(this.route.snapshot.queryParamMap.get('recepcion') === 'pendiente' ? 'confirmar' : 'todos');
+      this.saleSearch.set('');
       this.activeTab.set(tab === 'venta' ? 'venta' : tab === 'participantes' ? 'participantes' : 'general');
       const partner = Number(this.route.snapshot.queryParamMap.get('socio'));
       this.selectedSalePartnerId.set(Number.isSafeInteger(partner) && partner > 0 ? partner : null);
@@ -888,9 +894,7 @@ export class CampaignsPage implements OnInit {
       : person.estadoJabas === 'PENDIENTE_RECOJO' ? 'Pendientes de recojo' : 'Sin asignación';
   }
   saleStatusLabel(person: SaleParticipant): string {
-    if (person.recepcionConfirmada || person.estadoJabas === 'DEVUELTA') return 'Devueltas';
-    if (person.devueltas >= person.asignadas) return 'Por confirmar';
-    return person.estadoJabas === 'PENDIENTE_RECOJO' ? 'Pendientes de recojo' : 'En recepción';
+    return receptionStatusLabel(person);
   }
   selectTab(tab: 'general' | 'participantes' | 'venta'): void {
     this.activeTab.set(tab);

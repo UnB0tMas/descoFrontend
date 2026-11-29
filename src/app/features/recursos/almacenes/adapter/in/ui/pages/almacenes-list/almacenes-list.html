@@ -1,50 +1,53 @@
 <div class="desco-page">
   <app-page-header
-    title="Almacenes y stock"
-    [subtitle]="uot.isGeneral() ? 'Vista general de almacenes, stock y Kardex de tus UOT.' : 'Almacenes, stock y Kardex de ' + (uot.selected()?.nombre ?? 'la UOT activa') + '.'"
+    [title]="detailWarehouse()?.nombre || 'Almacenes y stock'"
+    [eyebrow]="detailWarehouse() ? 'Almacén · ' + (detailWarehouse()?.codigo || '—') : null"
+    [showBack]="!!detailWarehouse()" (back)="closeWarehouseDetail()"
+    [subtitle]="detailWarehouse() ? (detailWarehouse()?.uotPropietaria || 'UOT') + ' · ' + (detailWarehouse()?.tipoAcceso || 'PROPIO') : uot.isGeneral() ? 'Vista general de almacenes, stock y Kardex de tus UOT.' : 'Almacenes, stock y Kardex de ' + (uot.selected()?.nombre ?? 'la UOT activa') + '.'"
     [icon]="pageIcon"
   >
-    <div pageActions class="warehouse-header-actions">
-      <a *appPermission="'RECURSOS_LISTAR'" class="admin-secondary-button" routerLink="/recursos/programacion-productos">Solicitudes de productos</a>
-      <a class="admin-secondary-button" routerLink="/recursos/operaciones-stock">Políticas y transferencias</a>
-      <button type="button" class="admin-secondary-button" [disabled]="loading()" (click)="load()">
-        <fa-icon [icon]="refreshIcon" />
-        Actualizar
-      </button>
-      <button
-        *appPermission="'ALMACENES_MOVIMIENTO'"
-        type="button"
-        class="admin-secondary-button"
-        [disabled]="products().length === 0 || !canMoveNature('E')"
-        (click)="movement('E')"
-      >
-        <fa-icon [icon]="entryIcon" /> Entrada
-      </button>
-      <button
-        *appPermission="'ALMACENES_MOVIMIENTO'"
-        type="button"
-        class="admin-secondary-button"
-        [disabled]="products().length === 0 || !canMoveNature('S')"
-        (click)="movement('S')"
-      >
-        <fa-icon [icon]="exitIcon" /> Salida
-      </button>
-      <button
-        *appPermission="'ALMACENES_CREAR'"
-        type="button"
-        class="admin-primary-button"
-        (click)="createWarehouse()"
-      >
-        <fa-icon [icon]="addIcon" />
-        Registrar almacén
-      </button>
-  
+    <div pageActions class="resource-header-actions">
+      @if (headerContext() === 'warehouses') {
+        <app-button *appPermission="'RECURSOS_LISTAR'" label="Solicitudes de productos" [icon]="requestIcon"
+          [disabled]="loading()" (pressed)="openProductRequests()" />
+        <app-button label="Políticas y transferencias" [icon]="settingsIcon"
+          [disabled]="loading()" (pressed)="openStockOperations()" />
+        <app-button *appPermission="'ALMACENES_CREAR'" label="Registrar almacén" [icon]="addIcon"
+          tone="primary" [disabled]="loading()" (pressed)="createWarehouse()" />
+      }
+      <app-button label="Actualizar" [icon]="refreshIcon"
+        [disabled]="loading() || detailLoading() || detailKardexLoading()" (pressed)="refreshView()" />
+      @if (headerContext() === 'stock' || headerContext() === 'detail-products') {
+        @if (canMoveNature('E')) {
+          <app-button *appPermission="'ALMACENES_MOVIMIENTO'" label="Registrar entrada" [icon]="entryIcon"
+            [disabled]="loading() || detailLoading()" (pressed)="movement('E')" />
+        }
+        @if (canMoveNature('S')) {
+          <app-button *appPermission="'ALMACENES_MOVIMIENTO'" label="Registrar salida" [icon]="exitIcon"
+            [disabled]="loading() || detailLoading()" (pressed)="movement('S')" />
+        }
+      }
+      @if (headerContext() === 'detail-products') {
+        @if (detailWarehouse(); as selectedWarehouse) {
+          @if (selectedWarehouse.permiteEntrada !== false && selectedWarehouse.estado !== false) {
+            <app-button *appPermission="'ALMACENES_MOVIMIENTO'" label="Agregar producto" [icon]="addIcon"
+              tone="primary" [disabled]="loading() || detailLoading()" (pressed)="configureProduct(selectedWarehouse)" />
+          }
+        }
+      }
     </div>
   </app-page-header>
 
-  <section class="admin-surface warehouse-toolbar">
+  @if (headerContext() === 'warehouses' || headerContext() === 'stock' || headerContext() === 'kardex') {
+    <app-tabs class="mt-5 mb-3" appearance="panel" label="Almacenes y stock"
+      [tabs]="warehouseTabs()" [active]="activeTab()" (activeChange)="onWarehouseTabChange($event)" />
+  }
+
+  @if (headerContext() === 'stock' || headerContext() === 'kardex' || (headerContext() === 'warehouses' && uot.isGeneral())) {
+  <section class="admin-surface resource-filter-bar warehouse-toolbar" aria-label="Filtros de almacenes">
+    <div class="resource-filter-title"><fa-icon [icon]="filterIcon" /><span>Filtros</span></div>
     @if (uot.isGeneral()) {
-      <label>
+      <label class="resource-filter-field resource-filter-field--grow">
         <span>Filtrar por UOT</span>
         <select class="admin-select" [value]="unitFilter() ?? 0" (change)="onUnitChange($any($event.target).value)">
           <option [value]="0">Todas mis UOT</option>
@@ -54,7 +57,8 @@
         </select>
       </label>
     }
-    <label>
+    @if (activeTab() !== 'warehouses') {
+    <label class="resource-filter-field resource-filter-field--grow">
       <span>Almacén</span>
       <select class="admin-select" [value]="warehouseFilter() ?? 0" (change)="onWarehouseChange($any($event.target).value)">
         <option [value]="0">Todos</option>
@@ -63,7 +67,7 @@
         }
       </select>
     </label>
-    <label>
+    <label class="resource-filter-field resource-filter-field--grow">
       <span>Producto</span>
       <select class="admin-select" [value]="productFilter() ?? 0" (change)="onProductChange($any($event.target).value)">
         <option [value]="0">Todos</option>
@@ -72,50 +76,38 @@
         }
       </select>
     </label>
+    }
+    @if (activeTab() === 'stock') {
+      <app-list-view-switch class="resource-view-switch" appearance="segmented" label="Vista de stock"
+        [view]="stockView()" (viewChange)="stockView.set($event)" />
+    }
   </section>
+  }
 
   @if (detailWarehouse(); as warehouse) {
-    <section class="admin-surface warehouse-detail-panel" aria-label="Detalle del almacén">
-      <header class="warehouse-detail-header">
-        <div class="warehouse-detail-title">
-          <button type="button" class="btn btn-ghost btn-square btn-sm" (click)="closeWarehouseDetail()" title="Volver a almacenes" aria-label="Volver a almacenes">
-            <fa-icon [icon]="backIcon" />
-          </button>
-          <span class="warehouse-card-icon"><fa-icon [icon]="warehouseIcon" /></span>
-          <div>
-            <small>ALMACÉN · {{ warehouse.codigo }}</small>
-            <h2>{{ warehouse.nombre }}</h2>
-            <p>{{ warehouse.uotPropietaria }} · {{ warehouse.tipoAcceso || 'PROPIO' }}</p>
-          </div>
-        </div>
-        <div class="warehouse-detail-actions">
-          <button type="button" class="admin-secondary-button admin-secondary-button--small" [disabled]="detailLoading()" (click)="reloadDetailStock()"><fa-icon [icon]="refreshIcon" /> Actualizar</button>
-          <button *appPermission="'ALMACENES_MOVIMIENTO'" type="button" class="admin-primary-button" [disabled]="warehouse.permiteEntrada === false || warehouse.estado === false" (click)="configureProduct(warehouse)"><fa-icon [icon]="addIcon" /> Agregar producto</button>
-        </div>
-      </header>
+    <section class="warehouse-detail-panel" aria-label="Detalle del almacén">
       @if (warehouse.descripcion) { <p class="warehouse-detail-description">{{ warehouse.descripcion }}</p> }
-
-      <div class="warehouse-detail-metrics">
-        <article><span>Productos registrados</span><strong>{{ detailStock().length }}</strong><small>Referencias en este almacén</small></article>
-        <article><span>Alertas de reposición</span><strong [class.stock-value--warning]="detailAlerts() > 0">{{ detailAlerts() }}</strong><small>Disponible igual o menor al mínimo</small></article>
-        <article><span>Operaciones permitidas</span><strong class="warehouse-detail-permissions">{{ warehouse.permiteEntrada === false ? 'Sin entradas' : 'Entradas' }} · {{ warehouse.permiteSalida === false ? 'Sin salidas' : 'Salidas' }}</strong><small>Según permisos y acceso de UOT</small></article>
+      <div class="resource-summary-grid">
+        <app-detail-card title="Productos registrados" [icon]="stockIcon">
+          <strong class="resource-summary-value">{{ detailStock().length }}</strong>
+        </app-detail-card>
+        <app-detail-card title="Alertas de reposición" [icon]="warehouseIcon">
+          <strong class="resource-summary-value" [class.resource-summary-value--warning]="detailAlerts() > 0">{{ detailAlerts() }}</strong>
+        </app-detail-card>
+        <app-detail-card title="Operaciones permitidas" [icon]="movementIcon">
+          <strong class="resource-summary-value resource-summary-value--compact">{{ warehouse.permiteEntrada === false ? 'Sin entradas' : 'Entradas' }} · {{ warehouse.permiteSalida === false ? 'Sin salidas' : 'Salidas' }}</strong>
+        </app-detail-card>
       </div>
 
-      <div class="warehouse-detail-toolbar">
-        <div class="warehouse-detail-tabs" role="tablist" aria-label="Información del almacén">
-          <button type="button" role="tab" [attr.aria-selected]="detailTab() === 'products'" [class.active]="detailTab() === 'products'" (click)="selectDetailTab('products')"><fa-icon [icon]="stockIcon" /> Productos y existencias</button>
-          <button *appPermission="'ALMACENES_KARDEX'" type="button" role="tab" [attr.aria-selected]="detailTab() === 'kardex'" [class.active]="detailTab() === 'kardex'" (click)="selectDetailTab('kardex')"><fa-icon [icon]="kardexIcon" /> Historial Kardex</button>
-        </div>
-        @if (detailTab() === 'products') {
-          <app-list-view-switch appearance="segmented" label="Vista de productos del almacén"
-            [view]="detailStockView()" (viewChange)="detailStockView.set($event)" />
-        }
+      <div class="resource-list-toolbar">
+        <app-tabs appearance="panel" label="Información del almacén" [tabs]="detailTabs()"
+          [active]="detailTab()" (activeChange)="onDetailTabChange($event)" />
         @if (detailTab() === 'kardex' && detailProductId()) {
-          <button type="button" class="admin-secondary-button admin-secondary-button--small" (click)="reloadDetailKardex()">Ver todos los movimientos</button>
+          <app-button label="Ver todos los movimientos" [icon]="kardexIcon" (pressed)="reloadDetailKardex()" />
         }
       </div>
       @if (detailTab() === 'products') {
-        <section class="admin-surface resource-filter-bar warehouse-detail-filters" aria-label="Filtrar productos del almacén">
+        <section class="admin-surface resource-filter-bar" aria-label="Filtrar productos del almacén">
           <div class="resource-filter-title"><fa-icon [icon]="filterIcon" /><span>Filtros</span></div>
           <label class="resource-filter-field resource-filter-field--search" for="warehouse-product-search">
             <span>Buscar</span>
@@ -124,56 +116,53 @@
               <button type="button" class="admin-secondary-button resource-search-button" title="Buscar productos" aria-label="Buscar productos" (click)="applyDetailSearch()"><fa-icon [icon]="searchIcon" /></button>
             </div>
           </label>
+          <app-list-view-switch class="resource-view-switch" appearance="segmented" label="Vista de productos del almacén"
+            [view]="detailStockView()" (viewChange)="detailStockView.set($event)" />
         </section>
       }
 
       @if (detailError()) { <div class="admin-inline-error" role="alert">{{ detailError() }}</div> }
       @if (detailTab() === 'products') {
         @if (detailLoading()) {
-          <div class="warehouse-detail-empty"><span class="loading loading-spinner loading-md"></span> Consultando existencias...</div>
+          <app-loading-state title="Cargando existencias" message="Consultando productos." />
         } @else if (visibleDetailStock().length === 0) {
           <app-empty-state title="Sin productos" message="No hay productos que coincidan con la búsqueda en este almacén." />
         } @else {
+          <section [class.admin-surface]="detailStockView() === 'table'" [class.resource-table-shell]="detailStockView() === 'table'">
           @if (detailStockView() === 'cards') {
-            <div class="desco-record-grid warehouse-product-cards">
+            <div class="desco-catalog-grid">
               @for (item of pagedDetailStock(); track item.almacenId + ':' + item.productoId) {
-                <app-record-card>
-                  <div class="warehouse-product-card-heading">
-                    <app-resource-image variant="card" [fileId]="productImage(item.productoId)?.archivoPrincipalId"
+                <app-record-card layout="catalog">
+                  <app-resource-image class="catalog-media" variant="card" [fileId]="productImage(item.productoId)?.archivoPrincipalId"
                       [imageUrl]="productImage(item.productoId)?.imagenPrincipalUrl" [alt]="item.producto || 'Producto'" />
-                    <div><strong>{{ item.producto || 'Producto' }}</strong>
-                      <span>{{ productCode(item.productoId) || 'Sin código' }} · {{ item.unidadMedida || 'Unidad' }}</span></div>
-                  </div>
-                  <div class="warehouse-product-card-metrics">
-                    <div><span>Actual</span><strong>{{ (item.stockActual ?? 0) | number:'1.0-3' }}</strong></div>
-                    <div><span>Reservado</span><strong>{{ (item.stockReservado ?? 0) | number:'1.0-3' }}</strong></div>
-                    <div><span>Disponible</span><strong [class]="stockTone(item)">{{ (item.stockDisponible ?? 0) | number:'1.0-3' }}</strong></div>
-                    <div><span>Mínimo</span><strong>{{ (item.stockMinimo ?? 0) | number:'1.0-3' }}</strong></div>
-                  </div>
-                  <div class="warehouse-product-card-footer">
-                    <span class="admin-status" [class.admin-status--active]="stockStatus(item) === 'Disponible'"
-                      [class.admin-status--warning]="stockStatus(item) === 'Reponer'"
-                      [class.admin-status--inactive]="stockStatus(item) === 'Agotado' || stockStatus(item) === 'Inactivo'">{{ stockStatus(item) }}</span>
-                    <div class="admin-row-actions warehouse-actions">
+                  <header><div><small>{{ warehouse.uotPropietaria || 'UOT' }}</small><h3>{{ item.producto || 'Producto' }}</h3><span>{{ productCode(item.productoId) || 'Sin código' }} · {{ item.unidadMedida || 'Unidad' }}</span></div>
+                    <span class="resource-status" [class]="stockStatus(item) === 'Disponible' ? 'resource-status--ok' : stockStatus(item) === 'Reponer' ? 'resource-status--warning' : 'resource-status--muted'">{{ stockStatus(item) }}</span>
+                  </header>
+                  <dl class="catalog-facts--outlined">
+                    <div><dt>Actual</dt><dd>{{ (item.stockActual ?? 0) | number:'1.0-3' }}</dd></div>
+                    <div><dt>Reservado</dt><dd>{{ (item.stockReservado ?? 0) | number:'1.0-3' }}</dd></div>
+                    <div><dt>Disponible</dt><dd [class]="stockTone(item)">{{ (item.stockDisponible ?? 0) | number:'1.0-3' }}</dd></div>
+                    <div><dt>Mínimo</dt><dd>{{ (item.stockMinimo ?? 0) | number:'1.0-3' }}</dd></div>
+                  </dl>
+                  <footer class="catalog-actions--many">
                       @if (canManageDetail()) {
                         <button type="button" class="admin-icon-button" title="Editar configuración" aria-label="Editar configuración" (click)="manageProduct(item,'EDITAR')"><fa-icon [icon]="settingsIcon" /></button>
-                        <button type="button" class="admin-icon-button" [disabled]="!!managementBlock(item,item.estado===false?'REACTIVAR':'DESACTIVAR')" [title]="managementBlock(item,item.estado===false?'REACTIVAR':'DESACTIVAR') || (item.estado===false?'Reactivar producto':'Desactivar producto')" (click)="manageProduct(item,item.estado===false?'REACTIVAR':'DESACTIVAR')"><fa-icon [icon]="item.estado===false?refreshIcon:stateIcon" /></button>
+                        <button type="button" class="admin-icon-button" [disabled]="!!managementBlock(item,item.estado===false?'REACTIVAR':'DESACTIVAR')" [title]="managementBlock(item,item.estado===false?'REACTIVAR':'DESACTIVAR') || (item.estado===false?'Reactivar producto':'Desactivar producto')" [attr.aria-label]="managementBlock(item,item.estado===false?'REACTIVAR':'DESACTIVAR') || (item.estado===false?'Reactivar producto':'Desactivar producto')" (click)="manageProduct(item,item.estado===false?'REACTIVAR':'DESACTIVAR')"><fa-icon [icon]="item.estado===false?refreshIcon:stateIcon" /></button>
                       }
                       @if(item.estado !== false && canSetSalePrice(item.productoId)) {
-                        <button *appPermission="'PRODUCTOS_PRECIO'" type="button" class="admin-icon-button" title="Definir precio" (click)="editSalePrice(item)"><fa-icon [icon]="editIcon" /></button>
+                        <button *appPermission="'PRODUCTOS_PRECIO'" type="button" class="admin-icon-button" title="Definir precio" aria-label="Definir precio" (click)="editSalePrice(item)"><fa-icon [icon]="editIcon" /></button>
                       }
                       <a *appPermission="'PRODUCTOS_VER'" class="admin-icon-button" [routerLink]="['/recursos/productos',item.productoId]" [queryParams]="{ uotId: detailUotId(), origen: 'almacenes', almacenId: warehouse.almacenId }" title="Ver ficha" aria-label="Ver ficha"><fa-icon [icon]="viewIcon" /></a>
-                      <button *appPermission="'ALMACENES_MOVIMIENTO'" type="button" class="admin-icon-button" [disabled]="warehouse.permiteEntrada===false || item.estado===false" (click)="detailMovement(item,'E')" title="Registrar entrada"><fa-icon [icon]="entryIcon" /></button>
-                      <button *appPermission="'ALMACENES_MOVIMIENTO'" type="button" class="admin-icon-button" [disabled]="warehouse.permiteSalida===false || item.estado===false || (item.stockDisponible??0)<=0" (click)="detailMovement(item,'S')" title="Registrar salida"><fa-icon [icon]="exitIcon" /></button>
-                      <button *appPermission="'ALMACENES_KARDEX'" type="button" class="admin-icon-button" (click)="reloadDetailKardex(item.productoId??null)" title="Ver kardex"><fa-icon [icon]="kardexIcon" /></button>
-                    </div>
-                  </div>
+                      <button *appPermission="'ALMACENES_MOVIMIENTO'" type="button" class="admin-icon-button" [disabled]="warehouse.permiteEntrada===false || item.estado===false" (click)="detailMovement(item,'E')" title="Registrar entrada" aria-label="Registrar entrada"><fa-icon [icon]="entryIcon" /></button>
+                      <button *appPermission="'ALMACENES_MOVIMIENTO'" type="button" class="admin-icon-button" [disabled]="warehouse.permiteSalida===false || item.estado===false || (item.stockDisponible??0)<=0" (click)="detailMovement(item,'S')" title="Registrar salida" aria-label="Registrar salida"><fa-icon [icon]="exitIcon" /></button>
+                      <button *appPermission="'ALMACENES_KARDEX'" type="button" class="admin-icon-button" (click)="reloadDetailKardex(item.productoId??null)" title="Ver kardex" aria-label="Ver kardex"><fa-icon [icon]="kardexIcon" /></button>
+                    </footer>
                 </app-record-card>
               }
             </div>
           } @else {
-          <div class="admin-table-wrap warehouse-detail-table">
-            <table class="admin-table warehouse-data-table">
+          <div class="admin-table-wrap resource-table-scroll" tabindex="0" role="region" aria-label="Tabla de stock o movimientos">
+            <table class="admin-table resource-table--fill warehouse-data-table">
               <thead><tr>
                 <th>Producto</th>
                 <th class="text-right">Actual</th>
@@ -200,21 +189,16 @@
                     <td class="text-right"><strong class="warehouse-number" [class]="stockTone(item)">{{ (item.stockDisponible ?? 0) | number:'1.0-3' }}</strong></td>
                     <td class="text-right warehouse-number admin-table-muted">{{ (item.stockMinimo ?? 0) | number:'1.0-3' }}</td>
                     <td class="text-center">
-                      <span class="admin-status"
-                        [class.admin-status--active]="stockStatus(item) === 'Disponible'"
-                        [class.admin-status--warning]="stockStatus(item) === 'Reponer'"
-                        [class.admin-status--inactive]="stockStatus(item) === 'Agotado' || stockStatus(item) === 'Inactivo'">
-                        {{ stockStatus(item) }}
-                      </span>
+                      <span class="resource-status" [class]="stockStatus(item) === 'Disponible' ? 'resource-status--ok' : stockStatus(item) === 'Reponer' ? 'resource-status--warning' : 'resource-status--muted'">{{ stockStatus(item) }}</span>
                     </td>
                     <td class="text-right">
                       <div class="admin-row-actions warehouse-actions">
                         @if(canManageDetail()) {
-                          <button type="button" class="admin-icon-button" title="Editar configuración" (click)="manageProduct(item,'EDITAR')"><fa-icon [icon]="settingsIcon" /></button>
-                          <button type="button" class="admin-icon-button" [disabled]="!!managementBlock(item,item.estado===false?'REACTIVAR':'DESACTIVAR')" [title]="managementBlock(item,item.estado===false?'REACTIVAR':'DESACTIVAR') || (item.estado===false?'Reactivar producto':'Desactivar producto')" (click)="manageProduct(item,item.estado===false?'REACTIVAR':'DESACTIVAR')"><fa-icon [icon]="item.estado===false?refreshIcon:stateIcon" /></button>
+                          <button type="button" class="admin-icon-button" title="Editar configuración" aria-label="Editar configuración" (click)="manageProduct(item,'EDITAR')"><fa-icon [icon]="settingsIcon" /></button>
+                          <button type="button" class="admin-icon-button" [disabled]="!!managementBlock(item,item.estado===false?'REACTIVAR':'DESACTIVAR')" [title]="managementBlock(item,item.estado===false?'REACTIVAR':'DESACTIVAR') || (item.estado===false?'Reactivar producto':'Desactivar producto')" [attr.aria-label]="item.estado===false?'Reactivar producto':'Desactivar producto'" (click)="manageProduct(item,item.estado===false?'REACTIVAR':'DESACTIVAR')"><fa-icon [icon]="item.estado===false?refreshIcon:stateIcon" /></button>
                         }
                         @if(item.estado !== false && canSetSalePrice(item.productoId)) {
-                          <button *appPermission="'PRODUCTOS_PRECIO'" type="button" class="admin-icon-button" title="Definir precio de venta" (click)="editSalePrice(item)"><fa-icon [icon]="editIcon" /></button>
+                          <button *appPermission="'PRODUCTOS_PRECIO'" type="button" class="admin-icon-button" title="Definir precio de venta" aria-label="Definir precio de venta" (click)="editSalePrice(item)"><fa-icon [icon]="editIcon" /></button>
                         }
                         <a *appPermission="'PRODUCTOS_VER'" class="admin-icon-button" [routerLink]="['/recursos/productos', item.productoId]" [queryParams]="{ uotId: detailUotId(), origen: 'almacenes', almacenId: warehouse.almacenId }" title="Ver ficha del producto" [attr.aria-label]="'Ver ficha de ' + item.producto"><fa-icon [icon]="viewIcon" /></a>
                         <button *appPermission="'ALMACENES_MOVIMIENTO'" type="button" class="admin-icon-button" [disabled]="warehouse.permiteEntrada === false || item.estado === false" (click)="detailMovement(item, 'E')" title="Registrar entrada" [attr.aria-label]="'Registrar entrada de ' + item.producto"><fa-icon [icon]="entryIcon" /></button>
@@ -234,15 +218,17 @@
             (pageChange)="changeDetailStockPage($event)"
             (sizeChange)="changeDetailStockPageSize($event)"
           />
+          </section>
         }
       } @else {
         @if (detailKardexLoading()) {
-          <div class="warehouse-detail-empty"><span class="loading loading-spinner loading-md"></span> Consultando Kardex...</div>
+          <app-loading-state title="Cargando Kardex" message="Consultando movimientos." />
         } @else if (visibleDetailKardex().length === 0) {
           <app-empty-state title="Sin movimientos" message="No se registran movimientos para la selección actual." />
         } @else {
-          <div class="admin-table-wrap warehouse-detail-table">
-            <table class="admin-table warehouse-data-table warehouse-kardex-table">
+          <div class="admin-surface resource-table-shell">
+          <div class="admin-table-wrap resource-table-scroll" tabindex="0" role="region" aria-label="Tabla de stock o movimientos">
+            <table class="admin-table resource-table--fill warehouse-data-table warehouse-kardex-table">
               <thead><tr>
                 <th>Fecha y hora</th><th>Producto</th><th>Movimiento</th><th class="text-center">Naturaleza</th>
                 <th class="text-right">Cantidad</th><th>Lote</th><th>Documento</th>
@@ -273,27 +259,11 @@
             (pageChange)="changeDetailKardexPage($event)"
             (sizeChange)="changeDetailKardexPageSize($event)"
           />
+          </div>
         }
       }
     </section>
   } @else {
-  <div class="warehouse-tabs" role="tablist">
-    <button type="button" [class.active]="activeTab() === 'warehouses'" (click)="setTab('warehouses')">
-      <fa-icon [icon]="warehouseIcon" /> Almacenes
-    </button>
-    <button type="button" [class.active]="activeTab() === 'stock'" (click)="setTab('stock')">
-      <fa-icon [icon]="stockIcon" /> Stock
-    </button>
-    <button
-      *appPermission="'ALMACENES_KARDEX'"
-      type="button"
-      [class.active]="activeTab() === 'kardex'"
-      (click)="setTab('kardex')"
-    >
-      <fa-icon [icon]="kardexIcon" /> Kardex
-    </button>
-  </div>
-
   @if (loading()) {
     <app-loading-state title="Cargando almacenes" message="Consultando stock y movimientos." />
   } @else if (errorMessage()) {
@@ -302,39 +272,35 @@
     @if (warehouses().length === 0) {
       <app-empty-state title="Sin almacenes" message="No existen almacenes disponibles para el contexto actual." />
     } @else {
-      <section class="warehouse-card-grid">
+      <section class="desco-catalog-grid">
         @for (warehouse of warehouses(); track warehouse.almacenId) {
-          <article class="admin-surface warehouse-card">
-            <header>
-              <span class="warehouse-card-icon"><fa-icon [icon]="warehouseIcon" /></span>
-              <div>
-                <strong>{{ warehouse.nombre || 'Almacén' }}</strong>
-                <small>{{ warehouse.codigo || '—' }}</small>
+          <app-record-card layout="catalog">
+            <header class="catalog-header--stacked">
+              <div class="catalog-context">
+                <div class="gp-card-icon" aria-hidden="true"><fa-icon [icon]="warehouseIcon" /></div>
+                <small>{{ warehouse.uotPropietaria || 'UOT' }}</small>
               </div>
-              <span class="warehouse-access">{{ warehouse.tipoAcceso || 'PROPIO' }}</span>
+              <span class="resource-status" [class.resource-status--info]="warehouse.estado !== false"
+                [class.resource-status--muted]="warehouse.estado === false">{{ warehouse.tipoAcceso || 'PROPIO' }}</span>
+              <div class="catalog-title">
+                <h3>{{ warehouse.nombre || 'Almacén' }}</h3>
+                <span>{{ warehouse.codigo || '—' }}</span>
+              </div>
             </header>
-            <dl>
-              <div><dt>UOT propietaria</dt><dd>{{ warehouse.uotPropietaria || '—' }}</dd></div>
+            <dl class="catalog-facts--outlined">
               <div><dt>Entradas</dt><dd>{{ warehouse.permiteEntrada === false ? 'No' : 'Sí' }}</dd></div>
               <div><dt>Salidas</dt><dd>{{ warehouse.permiteSalida === false ? 'No' : 'Sí' }}</dd></div>
             </dl>
-            @if (warehouse.descripcion) { <p>{{ warehouse.descripcion }}</p> }
-            <footer class="warehouse-card-actions">
-              <button type="button" class="admin-secondary-button admin-secondary-button--small warehouse-detail-button" (click)="openWarehouseDetail(warehouse)">
-                <fa-icon [icon]="viewIcon" /> Ver detalle
+            @if (warehouse.descripcion) { <p class="catalog-description">{{ warehouse.descripcion }}</p> }
+            <footer>
+              <button type="button" class="admin-icon-button" title="Ver detalle" aria-label="Ver detalle" (click)="openWarehouseDetail(warehouse)">
+                <fa-icon [icon]="viewIcon" />
               </button>
-              <button
-                *appPermission="'ALMACENES_MOVIMIENTO'"
-                type="button"
-                class="admin-secondary-button admin-secondary-button--small"
-                [disabled]="warehouse.permiteEntrada === false || warehouse.estado === false"
-                (click)="configureProduct(warehouse)"
-              >
-                <fa-icon [icon]="configureIcon" />
-                Agregar producto
+              <button *appPermission="'ALMACENES_KARDEX'" type="button" class="admin-icon-button" title="Ver Kardex" aria-label="Ver Kardex" (click)="openWarehouseDetail(warehouse, 'kardex')">
+                <fa-icon [icon]="kardexIcon" />
               </button>
             </footer>
-          </article>
+          </app-record-card>
         }
       </section>
     }
@@ -342,40 +308,35 @@
     @if (filteredStock().length === 0) {
       <app-empty-state title="Sin stock" message="No existen saldos para los filtros seleccionados." />
     } @else {
-      <section class="admin-surface warehouse-table-shell">
-        <div class="warehouse-list-toolbar"><app-list-view-switch appearance="segmented" label="Vista de stock"
-          [view]="stockView()" (viewChange)="stockView.set($event)" /></div>
+      <section class="warehouse-table-shell" [class.admin-surface]="stockView() === 'table'" [class.resource-table-shell]="stockView() === 'table'">
         @if (stockView() === 'cards') {
-          <div class="desco-record-grid warehouse-product-cards">
+          <div class="desco-catalog-grid">
             @for (item of pagedStock(); track item.almacenId + ':' + item.productoId) {
-              <app-record-card>
-                <div class="warehouse-product-card-heading">
-                  <app-resource-image variant="card" [fileId]="productImage(item.productoId)?.archivoPrincipalId" [imageUrl]="productImage(item.productoId)?.imagenPrincipalUrl" [alt]="item.producto || 'Producto'" />
-                  <div><strong>{{ item.producto || 'Producto' }}</strong><span>{{ productCode(item.productoId) || 'Sin código' }} · {{ item.unidadMedida || 'Unidad' }}</span></div>
-                </div>
-                <p class="warehouse-card-location">{{ stockUot(item) }} · {{ item.almacen || 'Almacén' }}</p>
-                <div class="warehouse-product-card-metrics">
-                  <div><span>Actual</span><strong>{{ (item.stockActual ?? 0) | number:'1.0-3' }}</strong></div>
-                  <div><span>Reservado</span><strong>{{ (item.stockReservado ?? 0) | number:'1.0-3' }}</strong></div>
-                  <div><span>Disponible</span><strong [class]="stockTone(item)">{{ (item.stockDisponible ?? 0) | number:'1.0-3' }}</strong></div>
-                  <div><span>Última actualización</span><strong>{{ item.fechaActualizacion | resourceDate:'dd/MM/yyyy' }}</strong></div>
-                </div>
-                <div class="warehouse-product-card-footer">
-                  <span class="admin-status" [class.admin-status--active]="stockStatus(item) === 'Disponible'" [class.admin-status--warning]="stockStatus(item) === 'Reponer'" [class.admin-status--inactive]="stockStatus(item) === 'Agotado' || stockStatus(item) === 'Inactivo'">{{ stockStatus(item) }}</span>
-                  <div class="admin-row-actions">
-                    <a *appPermission="'PRODUCTOS_VER'" class="admin-icon-button" [routerLink]="['/recursos/productos',item.productoId]" [queryParams]="{ uotId: productUotId(item), origen: 'almacenes', almacenId: item.almacenId }" title="Ver ficha"><fa-icon [icon]="viewIcon" /></a>
+              <app-record-card layout="catalog">
+                  <app-resource-image class="catalog-media" variant="card" [fileId]="productImage(item.productoId)?.archivoPrincipalId" [imageUrl]="productImage(item.productoId)?.imagenPrincipalUrl" [alt]="item.producto || 'Producto'" />
+                  <header><div><small>{{ stockUot(item) }} · {{ item.almacen || 'Almacén' }}</small><h3>{{ item.producto || 'Producto' }}</h3><span>{{ productCode(item.productoId) || 'Sin código' }} · {{ item.unidadMedida || 'Unidad' }}</span></div>
+                    <span class="resource-status" [class]="stockStatus(item) === 'Disponible' ? 'resource-status--ok' : stockStatus(item) === 'Reponer' ? 'resource-status--warning' : 'resource-status--muted'">{{ stockStatus(item) }}</span>
+                  </header>
+                  <dl class="catalog-facts--outlined">
+                  <div><dt>Actual</dt><dd>{{ (item.stockActual ?? 0) | number:'1.0-3' }}</dd></div>
+                  <div><dt>Reservado</dt><dd>{{ (item.stockReservado ?? 0) | number:'1.0-3' }}</dd></div>
+                  <div><dt>Disponible</dt><dd [class]="stockTone(item)">{{ (item.stockDisponible ?? 0) | number:'1.0-3' }}</dd></div>
+                  <div><dt>Mínimo</dt><dd>{{ (item.stockMinimo ?? 0) | number:'1.0-3' }}</dd></div>
+                  <div class="catalog-wide"><dt>Última actualización</dt><dd>{{ item.fechaActualizacion | resourceDate:'dd/MM/yyyy' }}</dd></div>
+                </dl>
+                  <footer>
+                    <a *appPermission="'PRODUCTOS_VER'" class="admin-icon-button" [routerLink]="['/recursos/productos',item.productoId]" [queryParams]="{ uotId: productUotId(item), origen: 'almacenes', almacenId: item.almacenId }" title="Ver ficha" aria-label="Ver ficha"><fa-icon [icon]="viewIcon" /></a>
                   @if (canManageProduct(item)) {
-                      <button type="button" class="admin-icon-button" (click)="manageProduct(item,'EDITAR')" title="Editar configuración"><fa-icon [icon]="settingsIcon" /></button>
-                      <button type="button" class="admin-icon-button" [disabled]="!!managementBlock(item,item.estado===false?'REACTIVAR':'DESACTIVAR')" [title]="managementBlock(item,item.estado===false?'REACTIVAR':'DESACTIVAR') || (item.estado===false?'Reactivar':'Desactivar')" (click)="manageProduct(item,item.estado===false?'REACTIVAR':'DESACTIVAR')"><fa-icon [icon]="item.estado===false?refreshIcon:stateIcon" /></button>
+                      <button type="button" class="admin-icon-button" (click)="manageProduct(item,'EDITAR')" title="Editar configuración" aria-label="Editar configuración"><fa-icon [icon]="settingsIcon" /></button>
+                      <button type="button" class="admin-icon-button" [disabled]="!!managementBlock(item,item.estado===false?'REACTIVAR':'DESACTIVAR')" [title]="managementBlock(item,item.estado===false?'REACTIVAR':'DESACTIVAR') || (item.estado===false?'Reactivar':'Desactivar')" [attr.aria-label]="managementBlock(item,item.estado===false?'REACTIVAR':'DESACTIVAR') || (item.estado===false?'Reactivar':'Desactivar')" (click)="manageProduct(item,item.estado===false?'REACTIVAR':'DESACTIVAR')"><fa-icon [icon]="item.estado===false?refreshIcon:stateIcon" /></button>
                   }
-                  </div>
-                </div>
-              </app-record-card>
+                  </footer>
+                </app-record-card>
             }
           </div>
         } @else {
-          <div class="admin-table-wrap">
-          <table class="admin-table warehouse-data-table">
+          <div class="admin-table-wrap resource-table-scroll" tabindex="0" role="region" aria-label="Tabla de stock o movimientos">
+          <table class="admin-table resource-table--fill warehouse-data-table">
             <thead><tr>
               <th>UOT / almacén</th><th>Producto</th><th>Unidad</th>
               <th class="text-right">Actual</th><th class="text-right">Reservado</th><th class="text-right">Disponible</th><th>Actualización</th><th class="text-right">Acciones</th>
@@ -388,9 +349,10 @@
                   <td><span class="admin-muted-badge">{{ item.unidadMedida || '—' }}</span></td>
                   <td class="text-right warehouse-number">{{ (item.stockActual ?? 0) | number:'1.0-3' }}</td>
                   <td class="text-right warehouse-number admin-table-muted">{{ (item.stockReservado ?? 0) | number:'1.0-3' }}</td>
-                  <td class="text-right"><div class="warehouse-stock-cell"><strong class="warehouse-number" [class]="stockTone(item)">{{ (item.stockDisponible ?? 0) | number:'1.0-3' }}</strong><span class="admin-status" [class.admin-status--active]="stockStatus(item) === 'Disponible'" [class.admin-status--warning]="stockStatus(item) === 'Reponer'" [class.admin-status--inactive]="stockStatus(item) === 'Agotado' || stockStatus(item) === 'Inactivo'">{{ stockStatus(item) }}</span></div></td>
+                  <td class="text-right"><div class="warehouse-stock-cell"><strong class="warehouse-number" [class]="stockTone(item)">{{ (item.stockDisponible ?? 0) | number:'1.0-3' }}</strong><span class="resource-status" [class]="stockStatus(item) === 'Disponible' ? 'resource-status--ok' : stockStatus(item) === 'Reponer' ? 'resource-status--warning' : 'resource-status--muted'">{{ stockStatus(item) }}</span></div></td>
                   <td><div class="admin-stack-copy"><strong>{{ item.fechaActualizacion | resourceDate:'dd/MM/yyyy'}}</strong><span>{{ item.fechaActualizacion | resourceDate:'HH:mm'}} h</span></div></td>
                   <td><div class="admin-row-actions">
+                        <a *appPermission="'PRODUCTOS_VER'" class="admin-icon-button" [routerLink]="['/recursos/productos',item.productoId]" [queryParams]="{ uotId: productUotId(item), origen: 'almacenes', almacenId: item.almacenId }" title="Ver ficha" aria-label="Ver ficha"><fa-icon [icon]="viewIcon" /></a>
                         @if(canManageProduct(item)){
                           <button type="button" class="admin-icon-button" title="Editar configuración" [attr.aria-label]="'Editar configuración de ' + item.producto" (click)="manageProduct(item,'EDITAR')"><fa-icon [icon]="settingsIcon" /></button>
                           <button type="button" class="admin-icon-button" [disabled]="!!managementBlock(item,item.estado===false?'REACTIVAR':'DESACTIVAR')" [title]="managementBlock(item,item.estado===false?'REACTIVAR':'DESACTIVAR') || (item.estado===false?'Reactivar producto':'Desactivar producto')" [attr.aria-label]="(item.estado===false?'Reactivar ':'Desactivar ') + item.producto" (click)="manageProduct(item,item.estado===false?'REACTIVAR':'DESACTIVAR')"><fa-icon [icon]="item.estado===false?refreshIcon:stateIcon" /></button>
@@ -414,8 +376,8 @@
       <app-empty-state title="Sin movimientos" message="No existen movimientos en el Kardex para los filtros seleccionados." />
     } @else {
       <section class="admin-surface warehouse-table-shell">
-        <div class="admin-table-wrap">
-          <table class="admin-table warehouse-data-table warehouse-kardex-table">
+        <div class="admin-table-wrap resource-table-scroll" tabindex="0" role="region" aria-label="Tabla de stock o movimientos">
+          <table class="admin-table resource-table--fill warehouse-data-table warehouse-kardex-table">
             <thead><tr>
               <th>Fecha y hora</th><th>UOT / almacén</th><th>Producto</th><th>Movimiento</th><th class="text-center">Naturaleza</th><th class="text-right">Cantidad</th><th>Referencia</th>
             </tr></thead>

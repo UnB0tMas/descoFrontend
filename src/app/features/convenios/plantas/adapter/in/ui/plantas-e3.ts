@@ -30,9 +30,11 @@ import {E3PlantaSaludComponent} from './clinical/e3-planta-salud';
 import {E3FileDropzoneComponent} from './clinical/e3-file-dropzone';
 import {AmbitoE3,CatalogosE3,DetalleE3,EstadoE3,EstadisticasE3,FilaE3,PaginaE3,PlantaE3,TipoActuacionE3,TipoProduccionE3} from '../../../domain/planta-paltera.model';
 
-type Pestaña='general'|'enfermedades'|'tratamientos'|'comentarios'|'produccion'|'evidencias';
+import {AnalisisInteligenteComponent} from './inteligencia/analisis-inteligente';
+
+type Pestaña='inteligencia'|'general'|'enfermedades'|'tratamientos'|'comentarios'|'produccion'|'evidencias';
 @Component({selector:'app-plantas-e3-page',standalone:true,
- imports:[CommonModule,FormsModule,RouterLink,FaIconComponent,ChartCardComponent,PaginatorComponent,RecordCardComponent,ListViewSwitchComponent,DataTableComponent,LoadingStateComponent,EmptyStateComponent,ActionConfirmDialogComponent,E3ExpedienteGraficosComponent,E3PlantaSaludComponent,E3FileDropzoneComponent],
+ imports:[AnalisisInteligenteComponent,CommonModule,FormsModule,RouterLink,FaIconComponent,ChartCardComponent,PaginatorComponent,RecordCardComponent,ListViewSwitchComponent,DataTableComponent,LoadingStateComponent,EmptyStateComponent,ActionConfirmDialogComponent,E3ExpedienteGraficosComponent,E3PlantaSaludComponent,E3FileDropzoneComponent],
  templateUrl:'./plantas-e3.html',styleUrl:'./plantas-e3.css',changeDetection:ChangeDetectionStrategy.OnPush})
 export class PlantasE3Page implements OnInit,OnChanges {
  @Input() convenioId=0;

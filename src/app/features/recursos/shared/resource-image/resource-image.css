@@ -16,8 +16,8 @@
 
 .resource-image--card {
   width: 100%;
-  aspect-ratio: 4 / 3;
-  border-radius: 0.9rem;
+  aspect-ratio: 16 / 9;
+  border-radius: .7rem;
 }
 
 .resource-image--hero {
@@ -47,7 +47,7 @@
 }
 
 .resource-image-placeholder svg {
-  width: min(64%, 6rem);
+  width: min(48%, 4.5rem);
   height: auto;
 }
 

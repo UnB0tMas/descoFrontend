@@ -39,6 +39,8 @@ export class GestionProductivaParcela implements OnInit,OnDestroy {
   @ViewChild(GpAccionModal) private modal!:GpAccionModal;
   @ViewChild(ActionConfirmDialogComponent) private confirmation!:ActionConfirmDialogComponent;
   private subscription?:Subscription;
+  readonly desdeVisita=Number(this.route.snapshot.queryParamMap.get('visitaOrigenId'))>0;
+  readonly contextoNavegacion=this.desdeVisita?this.route.snapshot.queryParams:null;
   readonly productorId=Number(this.route.snapshot.queryParamMap.get('productor'));
   readonly productorDocumento=this.route.snapshot.queryParamMap.get('documento');
   readonly productorContext=this.productorId>0 && this.productorDocumento

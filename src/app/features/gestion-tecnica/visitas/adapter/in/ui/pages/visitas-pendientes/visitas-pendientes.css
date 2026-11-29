@@ -1,0 +1,19 @@
+/* Ajustes locales sobre las superficies y tarjetas de shared. */
+:host{display:block;min-width:0}
+.field-toolbar{display:flex;align-items:end;gap:.75rem;flex-wrap:wrap}
+.field-search{flex:1 1 15rem;min-width:0}
+.field-assignment{flex:1.4 1 20rem;min-width:0}
+.field-content{display:grid;gap:.8rem;padding:1rem;min-width:0}
+.field-summary{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;padding:.8rem 1rem;border:1px solid var(--desco-border);border-radius:.75rem;background:var(--desco-surface-soft)}
+.field-summary-main{display:grid;gap:.25rem;flex:1 1 14rem;min-width:0;overflow-wrap:anywhere}
+.field-summary-main strong{font-size:1rem;line-height:1.4}
+.field-summary p,.field-kicker{color:var(--desco-text-muted);margin:0;font-size:.78rem}
+.field-heading{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:.15rem 0 0}
+.field-heading h2{font-size:.9rem;font-weight:700;margin:0}
+.field-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:.85rem;align-items:start;--desco-record-card-height:auto;min-width:0}
+.field-cards>app-record-card{width:100%;min-width:0;max-width:none;align-self:start}
+.field-cards dd{overflow-wrap:anywhere}
+.field-attention{width:100%}
+@media(max-width:640px){.field-search{flex:1 1 12rem}.field-assignment{flex-basis:100%}.field-content{padding:.75rem}.field-summary>a{width:100%}.field-cards{grid-template-columns:minmax(0,1fr)}}
+
+.field-progress{display:flex;align-items:center;flex-wrap:wrap;gap:.65rem;font-size:.78rem;color:var(--desco-text-muted)}.field-progress progress{flex:1 1 9rem;min-width:0;height:.5rem;accent-color:var(--desco-primary)}.field-cards footer{display:flex}.field-attention{min-height:2.65rem;justify-content:center}

@@ -1,0 +1,224 @@
+<app-section-panel title="Análisis fitosanitario inteligente">
+  @if (editable) {
+    <div class="ia-workspace" [hidden]="!!report()">
+      <div class="ia-mode-section">
+        <h3 class="ia-label">Zona de análisis</h3>
+        <div class="ia-modes" role="group" aria-label="Tipo de análisis">
+          @for (m of modes; track m.id) {
+            <button type="button" class="ia-mode" [class.selected]="mode() === m.id" [attr.aria-pressed]="mode() === m.id" [disabled]="!canChange()" (click)="chooseMode(m.id)">
+              <span class="ia-mode-icon" aria-hidden="true">
+                @if (m.id === 'tallos') {
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                    <path d="M11.5 21c.4-5.4.5-11 .5-18M12 15.5 5 9M12 11l6-6M12 18l6-4"/>
+                    <path d="M12 3c-1.2 1.7-1.2 3.2 0 4.5 1.2-1.3 1.2-2.8 0-4.5Z" fill="currentColor" stroke="none"/>
+                  </svg>
+                } @else if (m.id === 'frutos') {
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                    <path d="M12 3c-2.6 0-3.4 2.7-4.6 5.2C6.2 10.7 4 13 4 16.2 4 20 7.5 22 12 22s8-2 8-5.8c0-3.2-2.2-5.5-3.4-8C15.4 5.7 14.6 3 12 3Z"/>
+                    <circle cx="12" cy="15.7" r="3.5" fill="currentColor" stroke="none"/>
+                    <path d="M12 3V1.5"/>
+                  </svg>
+                } @else { <fa-icon [icon]="m.icon"/> }
+              </span>
+              <span class="ia-mode-label">{{ labels[m.id] }}</span>
+            </button>
+          }
+        </div>
+      </div>
+      <div class="ia-capture">
+        <div class="ia-capture-header">
+          <div class="ia-source">
+            <h3 class="ia-label">Captura</h3>
+            <div class="ia-source-tabs" role="group" aria-label="Fuente de análisis">
+              <button type="button" [class.selected]="source() === 'video'" [attr.aria-pressed]="source() === 'video'" [disabled]="!canChange()" (click)="chooseSource('video')"><fa-icon [icon]="icons.video" aria-hidden="true"/> En vivo</button>
+              <button type="button" [class.selected]="source() === 'foto'" [attr.aria-pressed]="source() === 'foto'" [disabled]="!canChange()" (click)="chooseSource('foto')"><fa-icon [icon]="icons.camera" aria-hidden="true"/> Fotografía</button>
+            </div>
+          </div>
+          <span class="ia-state" [class.ia-state--active]="running() || !!report() || preview() || busy()" role="status"><span class="ia-state-dot" aria-hidden="true"></span>{{ busy() ? operationLabel() || 'Procesando' : running() ? (rejected() ? 'Buscando palto' : 'En análisis') : preview() ? 'Cámara activa' : session() ? 'Captura en pausa' : 'Listo' }}</span>
+        </div>
+        <div class="ia-capture-body"><app-analysis-media/></div>
+        <div class="ia-controls">
+          @if (!report()) {
+            <div class="ia-action-group">
+              @if (!preview() && !running()) { <app-button [label]="session() && source() === 'video' ? 'Continuar' : 'Abrir cámara'" [icon]="icons.video" [tone]="session() || source() === 'foto' ? 'secondary' : 'primary'" [disabled]="busy() || (source() === 'foto' && canFinish())" (pressed)="start()"/> }
+              @if (preview() && source() === 'foto') { <app-button label="Tomar foto" [icon]="icons.camera" [tone]="session() ? 'secondary' : 'primary'" [disabled]="busy()" (pressed)="takePhoto()"/> }
+              @if (running() || preview()) { <app-button label="Pausar" [icon]="icons.pause" (pressed)="pause()"/> }
+              @if (source() === 'foto') {
+                <input #file type="file" accept="image/jpeg,image/png,image/webp" hidden (change)="upload($event)"/>
+                <app-button label="Subir imagen" [icon]="icons.upload" [tone]="session() || preview() ? 'secondary' : 'primary'" [disabled]="busy() || canFinish()" (pressed)="file.click()"/>
+              }
+            </div>
+          }
+          <div class="ia-action-group ia-action-group--end">
+            <app-button label="Cancelar" [icon]="icons.close" tone="ghost" [disabled]="busy() || (!session() && !preview() && !frame())" (pressed)="cancel()"/>
+            @if (canFinish() && !running()) { <app-button label="Ver resultados" [icon]="icons.eye" tone="primary" (pressed)="finish()"/> }
+          </div>
+        </div>
+      </div>
+    </div>
+    @if (report(); as r) {
+      <div class="ia-result-overview">
+        <div class="ia-result-heading">
+          <span class="ia-result-icon" aria-hidden="true"><fa-icon [icon]="icons.check"/></span>
+          <div class="ia-result-title"><h3>Resultados del análisis</h3><span>{{ labels[r.modo] }} · {{ diagnosisLabel(r.diagnostico?.estado || 'sin_hallazgos') }}</span></div>
+          <div class="ia-result-actions">
+            <app-button label="Descartar" tone="ghost" [icon]="icons.close" [disabled]="busy()" (pressed)="cancel()"/>
+            <app-button label="Ver resultados" tone="primary" [icon]="icons.eye" [loading]="busy()" loadingLabel="Preparando…" (pressed)="openResults()"/>
+          </div>
+        </div>
+        @if (resultFindings().length) {
+          <div class="ia-result-findings ia-overview-findings" aria-label="Hallazgos detectados">
+            @for (h of resultFindings(); track h.clase) {
+              <div class="ia-result-row"><div><strong>{{ h.nombre }}</strong><span>{{ diagnosisLabel(h.estado) }}</span></div><span class="ia-confidence">{{ confidenceText(h.confianza_pct, h.confianza) }}</span></div>
+            }
+          </div>
+        }
+        <ng-container [ngTemplateOutlet]="metrics" [ngTemplateOutletContext]="{ $implicit: r.resumen }"/>
+      </div>
+    } @else {
+      @if (message() && (!busy() || running())) {
+        <div class="ia-alert ia-alert--warning" role="alert">
+          <fa-icon [icon]="icons.warning" aria-hidden="true"/>
+          <div><strong>No se pudo completar el análisis</strong><p>{{ message() }}</p></div>
+        </div>
+      }
+      @if (latestCompleted() && frame()?.validacion?.aceptada) {
+        @if (summary(); as s) { <ng-container [ngTemplateOutlet]="metrics" [ngTemplateOutletContext]="{ $implicit: s }"/> }
+        @if (frame(); as f) {
+          <div class="ia-live-findings">
+            <div class="ia-section-heading"><h3>Hallazgos</h3><span>{{ diagnosisLabel(f.diagnostico?.estado || 'sin_hallazgos') }}</span></div>
+            @for (d of f.diagnostico?.hallazgos || []; track d.clase) {
+              @if (d.clase !== 'healthy') {
+                <div class="ia-row"><span>{{ d.nombre }}</span><span class="ia-confidence">{{ confidenceText(d.confianza_pct, d.confianza) }}</span></div>
+              }
+            }
+          </div>
+        }
+      }
+    }
+  } @else { <p class="ia-muted">Análisis no disponible.</p> }
+</app-section-panel>
+<app-section-panel title="Historial de evaluaciones">
+  <app-button panelActions label="Actualizar" [icon]="icons.refresh" [loading]="historyBusy()" [disabled]="busy() || historyBusy()" (pressed)="loadHistory()"/>
+  <div class="ia-history-list">
+  @if (historyBusy()) { <app-loading-state title="Consultando evaluaciones" [compact]="true" [rows]="1"/> } @else {
+  @for (row of history(); track row.analisisId) {
+    <details class="ia-history">
+      <summary><span class="ia-history-chevron" aria-hidden="true"></span><strong>{{ labels[row.modo] }}</strong><span class="ia-history-date">{{ row.fechaRegistro | date:'dd/MM/yyyy HH:mm' }}</span></summary>
+      <p>{{ row.resultado }}</p>
+    </details>
+  } @empty { <p class="ia-empty">Sin evaluaciones registradas.</p> }
+  }
+  </div>
+</app-section-panel>
+<ng-template #metrics let-s>
+  <div class="ia-metrics" aria-label="Conteo aproximado de elementos visibles">
+    <div class="ia-metric"><span>Hojas</span><strong>{{ s.organos['hoja'] || 0 }}</strong></div>
+    <div class="ia-metric"><span>Tallos</span><strong>{{ s.organos['tallo'] || 0 }}</strong></div>
+    <div class="ia-metric"><span>Frutos</span><strong>{{ s.organos['fruto'] || 0 }}</strong></div>
+    <div class="ia-metric"><span>Capturas válidas</span><strong>{{ s.fotogramas_autorizados }}</strong></div>
+  </div>
+  <p class="ia-count-note">Conteo aproximado de las zonas visibles.</p>
+</ng-template>
+
+<dialog #resultsDialog class="ia-dialog" aria-label="Resultados del análisis" (cancel)="$event.preventDefault(); closeResults()">
+  @if (report(); as r) {
+    <div class="ia-dialog-shell">
+      <header class="ia-dialog-header">
+        <div><h2>Resultados del análisis</h2><p>{{ labels[r.modo] }} · {{ r.resumen.fotogramas_autorizados }} capturas válidas</p></div>
+        <app-button label="Cerrar" [icon]="icons.close" [iconOnly]="true" tone="ghost" [disabled]="busy()" (pressed)="closeResults()"/>
+      </header>
+      <div class="ia-dialog-body">
+        <div class="ia-result-grid" [class.ia-result-grid--single]="!evidenceUrls().length">
+          @if (evidenceUrls().length) {
+            <section class="ia-gallery" aria-label="Imágenes del análisis">
+              <div class="ia-section-heading"><h3>Imágenes</h3><span>{{ selectedEvidence() + 1 }} / {{ evidenceUrls().length }}</span></div>
+              <figure class="ia-main-image"><img [src]="evidenceUrls()[selectedEvidence()]" alt="Imagen del análisis seleccionada"/></figure>
+              @if (evidenceUrls().length > 1) {
+                <div class="ia-thumbnails">
+                  @for (url of evidenceUrls(); track url; let i = $index) {
+                    <button type="button" [class.selected]="selectedEvidence() === i" [attr.aria-pressed]="selectedEvidence() === i" [attr.aria-label]="'Ver imagen ' + (i + 1)" (click)="selectedEvidence.set(i)"><img [src]="url" alt=""/></button>
+                  }
+                </div>
+              }
+            </section>
+          }
+          <section class="ia-result-detail">
+            <div class="ia-section-heading"><h3>Hallazgos</h3><span>Confianza del modelo</span></div>
+            <div class="ia-result-findings">
+              @if (r.diagnostico) {
+                @for (h of resultFindings(); track h.clase) {
+                  <div class="ia-result-row"><div><strong>{{ h.nombre }}</strong><span>{{ diagnosisLabel(h.estado) }}</span></div><span class="ia-confidence">{{ confidenceText(h.confianza_pct, h.confianza) }}</span></div>
+                } @empty { <p class="ia-muted">{{ diagnosisLabel(r.diagnostico.estado) }}</p> }
+              } @else {
+                @for (o of r.elementos; track o.id) {
+                  @for (h of o.hallazgos; track h.clase) {
+                    @if (h.clase !== 'healthy') {
+                      <div class="ia-result-row"><div><strong>{{ h.nombre }}</strong><span>{{ organNames[o.organo] || 'Zona observada' }}</span></div><span class="ia-confidence">{{ confidenceText(h.confianza_pct, h.confianza_maxima) }}</span></div>
+                    }
+                  }
+                }
+                @for (h of r.hallazgos_sin_atribucion; track $index) {
+                  <div class="ia-result-row"><div><strong>{{ h.nombre }}</strong><span>Sin zona identificada</span></div><span class="ia-confidence">{{ confidenceText(h.confianza_pct, h.confianza) }}</span></div>
+                }
+                @if (!findingCount()) { <p class="ia-muted">Sin hallazgos concluyentes.</p> }
+              }
+            </div>
+            @if (!evidenceUrls().length) { <p class="ia-count-note">Sin imágenes disponibles.</p> }
+            <label class="admin-field ia-review-field">Resultado revisado<textarea class="admin-input ia-review" rows="5" maxlength="12000" [ngModel]="review()" (ngModelChange)="review.set($event)" [disabled]="busy() || !editable"></textarea></label>
+          </section>
+        </div>
+        <p class="ia-count-note">Resultado preliminar. Revise antes de guardar.</p>
+        @if (saveError()) { <p class="ia-error" role="alert">{{ saveError() }}</p> }
+      </div>
+      <footer class="ia-dialog-footer">
+        <app-button label="Cerrar" tone="secondary" [disabled]="busy()" (pressed)="closeResults()"/>
+        <app-button label="Guardar evaluación" tone="primary" [icon]="icons.check" [loading]="busy()" loadingLabel="Guardando…" [disabled]="!canSave()" (pressed)="save()"/>
+      </footer>
+    </div>
+  }
+</dialog>
+<!-- Diálogos locales: no se utiliza el loading compartido en esta ventana. -->
+<dialog #loadingDialog class="ia-dialog ia-loading-dialog" aria-labelledby="ia-loading-title" (cancel)="$event.preventDefault()">
+  <div class="ia-loading-shell" role="status" aria-live="polite" aria-busy="true">
+    <div class="ia-scan" aria-hidden="true">
+      <div class="ia-scan-grid"></div>
+      <svg class="ia-scan-leaf" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+        <path d="M12 49c-2-21 13-36 42-38-1 29-16 44-37 42"/>
+        <path d="M10 56 43 23M24 42l-2-12m11 4 11-1M33 34l-1-12"/>
+      </svg>
+      <i class="ia-scan-corner ia-scan-corner--tl"></i><i class="ia-scan-corner ia-scan-corner--tr"></i>
+      <i class="ia-scan-corner ia-scan-corner--bl"></i><i class="ia-scan-corner ia-scan-corner--br"></i>
+      <span class="ia-scan-beam"></span>
+    </div>
+    <div class="ia-loading-copy"><h2 id="ia-loading-title">{{ operationLabel() || 'Procesando' }}</h2></div>
+  </div>
+</dialog>
+
+<dialog #rejectionDialog class="ia-dialog ia-rejection-dialog" aria-labelledby="ia-rejection-title" (cancel)="$event.preventDefault(); closeRejection()">
+  @if (rejectedUrl(); as url) {
+    <div class="ia-dialog-shell">
+      <header class="ia-dialog-header">
+        <div><h2 id="ia-rejection-title">Resultado del análisis</h2><p>{{ labels[mode()] }} · {{ source() === 'foto' ? 'Fotografía' : 'En vivo' }}</p></div>
+        <app-button label="Cerrar" [icon]="icons.close" [iconOnly]="true" tone="ghost" (pressed)="closeRejection()"/>
+      </header>
+      <div class="ia-dialog-body ia-rejection-body">
+        <figure class="ia-main-image ia-rejection-image"><img [src]="url" alt="Imagen que no superó la validación"/></figure>
+        <section class="ia-rejection-detail">
+          <span class="ia-rejection-icon" aria-hidden="true"><fa-icon [icon]="icons.warning"/></span>
+          <div><h3>{{ rejectionTitle() }}</h3><p>{{ rejectionMessage() }}</p></div>
+          <span class="ia-rejection-state"><span aria-hidden="true"></span>Sin evaluación fitosanitaria</span>
+        </section>
+      </div>
+      <footer class="ia-dialog-footer">
+        <app-button label="Cerrar" tone="secondary" (pressed)="closeRejection()"/>
+        @if (suggested(); as next) {
+          <app-button [label]="'Analizar ' + labels[next].toLowerCase()" tone="primary" (pressed)="retryMode(next)"/>
+        } @else {
+          <app-button [label]="source() === 'foto' ? 'Otra imagen' : 'Continuar'" [icon]="source() === 'foto' ? icons.upload : icons.video" tone="primary" (pressed)="retryRejection()"/>
+        }
+      </footer>
+    </div>
+  }
+</dialog>
+<app-action-confirm-dialog/>

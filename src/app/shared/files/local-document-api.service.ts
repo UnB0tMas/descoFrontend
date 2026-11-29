@@ -19,6 +19,7 @@ export interface LocalFileUpload {
   linkType?: string;
   linkId?: number;
   principal?: boolean;
+  idempotencyKey?: string;
   evidence?: { tipo: string; origen: string; fecha?: string; latitud?: number; longitud?: number };
 }
 
@@ -77,7 +78,7 @@ export class LocalDocumentApiService {
      * El navegador agrega multipart/form-data con su boundary real.
      */
     const headers = new HttpHeaders({
-      'X-Idempotency-Key': this.idempotency.create(),
+      'X-Idempotency-Key': input.idempotencyKey ?? this.idempotency.create(),
     });
 
     return this.http

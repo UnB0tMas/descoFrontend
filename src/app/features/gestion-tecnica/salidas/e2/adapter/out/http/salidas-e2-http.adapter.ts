@@ -3,7 +3,7 @@ import { map } from 'rxjs';
 import { SalidasOperativasService } from '../../../../../../../infrastructure/openapi/generated/api/salidasOperativas.service';
 import { IdempotencyKeyService } from '../../../../../../../core/http/services/idempotency-key.service';
 import { SalidasE2Gateway } from '../../../application/port/salidas-e2.gateway';
-import { CatalogosE2, CorreccionE2, DetalleE2, EstadoBienE2, ListaE2,
+import { CatalogosE2, CorreccionE2, DetalleE2, EstadoBienE2, RecepcionE2, ListaE2,
   ResultadoE2, SolicitudE2 } from '../../../domain/salida-operativa.model';
 import { E2SolicitudRequest } from '../../../../../../../infrastructure/openapi/generated/model/e2SolicitudRequest';
 import { E2CorreccionRequest } from '../../../../../../../infrastructure/openapi/generated/model/e2CorreccionRequest';
@@ -63,9 +63,10 @@ export class SalidasE2HttpAdapter implements SalidasE2Gateway {
       this.api.salidasOperativasEntregar({uotId,id,convenioId,xIdempotencyKey:key},'body',false,this.options)
       .pipe(map(r=>required(r.datos,'entrega') as ResultadoE2)));
   }
-  iniciar(uotId:number,id:number,convenioId?:number){
-    return this.keys.idempotent(`E2:iniciar:${uotId}:${id}`,{},key=>
-      this.api.salidasOperativasIniciar({uotId,id,convenioId,xIdempotencyKey:key},'body',false,this.options)
+  iniciar(uotId:number,id:number,convenioId?:number,recursos?:RecepcionE2[]){
+    const e2InicioRequest=recursos===undefined?undefined:{recursos};
+    return this.keys.idempotent(`E2:iniciar:${uotId}:${id}`,e2InicioRequest??{},key=>
+      this.api.salidasOperativasIniciar({uotId,id,convenioId,xIdempotencyKey:key,e2InicioRequest},'body',false,this.options)
       .pipe(map(r=>required(r.datos,'inicio') as ResultadoE2)));
   }
   visitar(uotId:number,id:number,destinoId:number,tipoVisitaId:number,objetivo?:string,convenioId?:number){
@@ -81,8 +82,8 @@ export class SalidasE2HttpAdapter implements SalidasE2Gateway {
         e2VisitaCierreRequest},'body',false,this.options)
       .pipe(map(r=>required(r.datos,'fin visita') as ResultadoE2)));
   }
-  retornar(uotId:number,id:number,observacionGeneral:string,bienes:EstadoBienE2[],convenioId?:number){
-    const e2RetornoRequest={observacionGeneral,bienes} as E2RetornoRequest;
+  retornar(uotId:number,id:number,observacionGeneral:string,bienes:EstadoBienE2[],convenioId?:number,justificacionSinVisita?:string){
+    const e2RetornoRequest={observacionGeneral,bienes,justificacionSinVisita} as E2RetornoRequest;
     return this.keys.idempotent(`E2:retorno:${uotId}:${id}`,e2RetornoRequest,key=>
       this.api.salidasOperativasRetornar({uotId,id,convenioId,xIdempotencyKey:key,e2RetornoRequest},'body',false,this.options)
       .pipe(map(r=>required(r.datos,'retorno') as ResultadoE2)));
@@ -93,8 +94,8 @@ export class SalidasE2HttpAdapter implements SalidasE2Gateway {
       this.api.salidasOperativasInspeccionar({uotId,id,convenioId,xIdempotencyKey:key,e2InspeccionRequest},'body',false,this.options)
       .pipe(map(r=>required(r.datos,'inspeccion') as ResultadoE2)));
   }
-  vincularDestino(uotId:number,id:number,destinoId:number,predioId:number,convenioId?:number){
-    const e2VincularDestinoRequest={destinoId,predioId};
+  vincularDestino(uotId:number,id:number,destinoId:number|undefined,predioId:number,convenioId?:number,motivo?:string){
+    const e2VincularDestinoRequest={destinoId,predioId,motivo};
     return this.keys.idempotent(`E2:vincular:${uotId}:${id}`,e2VincularDestinoRequest,key=>
       this.api.salidasOperativasVincularDestino({uotId,id,convenioId,xIdempotencyKey:key,e2VincularDestinoRequest},'body',false,this.options)
       .pipe(map(r=>required(r.datos,'vinculo') as ResultadoE2)));

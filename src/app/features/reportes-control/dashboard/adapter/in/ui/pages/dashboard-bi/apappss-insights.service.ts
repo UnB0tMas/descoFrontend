@@ -1,3 +1,4 @@
+import { AccessStore } from '../../../../../../../../core/access/access.store';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { map, tap } from 'rxjs';
@@ -40,6 +41,7 @@ export interface EspecialRequest { tipo: string; formato: string; desde: string;
 
 @Injectable({ providedIn: 'root' })
 export class EspecialReportService {
+  private readonly access = inject(AccessStore);
   private readonly http = inject(HttpClient);
   private readonly base = String(inject(BASE_PATH)).replace(/\/$/, '') + '/api/v1/reportes/especiales';
   private readonly uot = inject(UotContextStore);
@@ -50,7 +52,7 @@ export class EspecialReportService {
   catalogo() { return this.http.get<ApiResponse<EspecialItem[]>>(this.base + '/catalogo').pipe(map(r => r.datos ?? [])); }
   filtros() { return this.http.get<ApiResponse<ApOptions>>(this.base + '/filtros').pipe(map(r => r.datos ?? {convenios:[], socios:[], predios:[], campanias:[]})); }
   generar(req: EspecialRequest) { return this.http.post<ApiResponse<{id:number}>>(this.base + '/trabajos', req).pipe(map(r => r.datos)); }
-  actualizar() { const selected = this.uot.selectedId(); return this.http.get<ApiResponse<EspecialJob[]>>(this.base + '/trabajos').pipe(
+  actualizar() { const selected = this.uot.selectedId(); const session = this.access.user()?.sesionPublicaId; return this.http.get<ApiResponse<EspecialJob[]>>(this.base + '/trabajos').pipe(
     map(r => r.datos ?? []), tap(jobs => {if(this.uot.selectedId() === selected) this.trabajos.set(jobs);})); }
   descargar(job: EspecialJob) { return this.http.get(this.base + '/trabajos/' + job.id + '/archivo', { responseType: 'blob' }); }
   guardar(blob: Blob, job: EspecialJob) {

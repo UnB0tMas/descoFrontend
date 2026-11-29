@@ -52,6 +52,7 @@ export class GpIncidenciasPanel implements OnChanges {
  private readonly toast=inject(ToastService);
  readonly revisions=signal<GpIncidenciaRevisionResponse[]>([]);
  readonly loading=signal(false);readonly saving=signal(false);readonly error=signal<string|null>(null);
+ readonly formError=signal<string|null>(null);
  readonly incidencias=signal<GpIncidenciaResponse[]>([]);
  readonly tratamientos=signal<GpTratamientoSeguimientoResponse[]>([]);
  readonly actuacionPermitida=signal(false);
@@ -228,7 +229,7 @@ export class GpIncidenciasPanel implements OnChanges {
 
  ngOnChanges():void{this.closeForm();this.closeDetail();this.page.set(1);this.incidenceSearchInput='';this.incidenceSearch.set('');if(this.actividad?.actividadId)this.load();}
  reset():void{this.form='ninguno';this.incidenciaId=null;this.eventoTratamientoId=null;this.problemaId=0;this.tratamientoId=0;
-  this.afectacion=null;this.perdida=0;this.descripcion='';this.fechaFinPrevista='';this.motivo='';this.usoProducto={};this.error.set(null);}
+  this.afectacion=null;this.perdida=0;this.descripcion='';this.fechaFinPrevista='';this.motivo='';this.usoProducto={};this.formError.set(null);}
  problemas(){const a=this.actividad;return this.catalogos.filter(x=>x.tipo===(a.rubro==='CULTIVO'?'PROBLEMA_CULTIVO':'PROBLEMA_CRIANZA')
  && x.padreId===(a.rubro==='CULTIVO'?a.cultivoId:a.especieId));}
  tratamientosDe(id:number){const problemas=this.incidencias().find(i=>i.incidenciaId===id)?.problemaId;
@@ -269,7 +270,7 @@ export class GpIncidenciasPanel implements OnChanges {
   this.formDialog?.nativeElement.showModal();
  }
  closeForm():void{if(this.saving())return;this.formDialog?.nativeElement.close();this.reset();}
- load():void{const u=this.uot.selectedId();if(!u)return;this.loading.set(true);this.actuacionPermitida.set(false);
+ load():void{const u=this.uot.selectedId();if(!u)return;this.error.set(null);this.loading.set(true);this.actuacionPermitida.set(false);
   forkJoin({autorizacion:this.gp.puedeActuar(u,this.actividad.predioId),incidencias:this.gp.incidencias(u,this.actividad.actividadId),tratamientos:this.gp.tratamientosIncidencias(u,this.actividad.actividadId)})
   .pipe(finalize(()=>this.loading.set(false))).subscribe({next:x=>{this.actuacionPermitida.set(x.autorizacion);this.incidencias.set(x.incidencias);this.tratamientos.set(x.tratamientos);
      this.page.set(Math.min(this.page(),this.pages()));
@@ -281,35 +282,37 @@ export class GpIncidenciasPanel implements OnChanges {
    error:e=>this.error.set(mapOpenApiError(e).message)});
  }
  registrar():void{
-  if(!this.actuacionPermitida())return;
-  const u=this.uot.selectedId();if(!u||this.saving())return;const obs=this.descripcion.trim();
-  if(this.form==='cerrar'&&obs.length<3){this.error.set('Escriba una observación de al menos 3 caracteres.');return;}
+  if(this.form==='ninguno'||!this.actuacionPermitida())return;
+  const u=this.uot.selectedId();if(!u||this.saving())return;
+  this.formError.set(null);
+  const obs=this.descripcion.trim();
+  if(this.form==='cerrar'&&obs.length<3){this.formError.set('Escriba una observación de al menos 3 caracteres.');return;}
   const a=this.actividad;let action;
   if(this.form==='incidencia'||this.form==='editar'){
    if(!this.problemas().some(x=>x.id===this.problemaId)||!Number.isFinite(this.afectacion)||this.afectacion===null||this.afectacion<=0){
-     this.error.set('Seleccione la enfermedad e indique la afectación exacta.');return;
+     this.formError.set('Seleccione la enfermedad e indique la afectación exacta.');return;
    }
    const max=this.maxAfectacion();
    if(this.afectacion>max || (a.rubro==='CRIANZA'&&!Number.isInteger(this.afectacion)) ||
      (a.rubro==='CULTIVO'&&Math.abs(this.afectacion*100-Math.round(this.afectacion*100))>0.0001)){
-     this.error.set(a.rubro==='CULTIVO'?'La superficie afectada supera la superficie sembrada.':'La afectación supera la cantidad vigente.');return;
+     this.formError.set(a.rubro==='CULTIVO'?'La superficie afectada supera la superficie sembrada.':'La afectación supera la cantidad vigente.');return;
    }
    const body={problemaId:this.problemaId,descripcion:obs,
     afectadaM2:a.rubro==='CULTIVO'?this.afectacion:null,afectadosAnimales:a.rubro==='CRIANZA'?this.afectacion:null};
    if(this.form==='editar'){
-     if(!this.incidenciaId||this.motivo.trim().length<3){this.error.set('Indica por qué corriges la incidencia.');return;}
+     if(!this.incidenciaId||this.motivo.trim().length<3){this.formError.set('Indica por qué corriges la incidencia.');return;}
      action=this.gp.editarIncidencia(u,this.incidenciaId,{...body,motivo:this.motivo.trim()});
    }else action=this.gp.registrarIncidencia(u,a.actividadId,body);
   }else if(this.form==='tratamiento'){
    if(!this.incidenciaId||!this.tratamientosDe(this.incidenciaId).some(x=>x.id===this.tratamientoId)){
-     this.error.set('Seleccione un tratamiento vinculado a esta enfermedad.');return;
+     this.formError.set('Seleccione un tratamiento vinculado a esta enfermedad.');return;
    }
    const fecha=this.fechaFinPrevista?new Date(this.fechaFinPrevista):null;
    if(fecha && (Number.isNaN(fecha.getTime())||fecha.getTime()<=Date.now())){
-      this.error.set('La fecha prevista debe ser posterior a la fecha actual.');return;
+      this.formError.set('La fecha prevista debe ser posterior a la fecha actual.');return;
    }
    if(this.usoProducto.programacionProductoId && !this.consumoProducto?.valid()){
-     this.error.set('Seleccione una cantidad válida del producto entregado.');return;
+     this.formError.set('Seleccione una cantidad válida del producto entregado.');return;
    }
    action=this.gp.aplicarTratamiento(u,a.actividadId,{incidenciaId:this.incidenciaId,tratamientoId:this.tratamientoId,
     descripcion:obs,fechaFinPrevista:fecha?fecha.toISOString().replace('Z',''):null,
@@ -322,12 +325,12 @@ export class GpIncidenciasPanel implements OnChanges {
    if(!i||i.estado!=='ABIERTA'||this.perdida===null||!Number.isFinite(this.perdida)||this.perdida<0||
      (a.rubro==='CRIANZA'&&!Number.isInteger(this.perdida))||
      this.perdida>(a.rubro==='CULTIVO'?(i.afectadaM2??0):(i.afectadosAnimales??0))){
-    this.error.set('Indique la pérdida exacta, sin superar la afectación inicial.');return;
+    this.formError.set('Indique la pérdida exacta, sin superar la afectación inicial.');return;
    }
    action=this.gp.cerrarIncidencia(u,i.incidenciaId,{perdidaM2:a.rubro==='CULTIVO'?this.perdida:null,
      perdidosAnimales:a.rubro==='CRIANZA'?this.perdida:null,descripcion:obs});
   }else return;
-  this.saving.set(true);this.error.set(null);action.pipe(finalize(()=>this.saving.set(false))).subscribe({
-   next:()=>{this.saving.set(false);const id=this.selectedIncidence();this.closeForm();this.load();this.changed.emit();if(id){const u=this.uot.selectedId();if(u)this.gp.revisionesIncidencia(u,id).subscribe({next:rows=>this.revisions.set(rows)});}},error:e=>this.error.set(mapOpenApiError(e).message)});
+  this.saving.set(true);action.pipe(finalize(()=>this.saving.set(false))).subscribe({
+   next:()=>{this.saving.set(false);const id=this.selectedIncidence();this.closeForm();this.load();this.changed.emit();if(id){const u=this.uot.selectedId();if(u)this.gp.revisionesIncidencia(u,id).subscribe({next:rows=>this.revisions.set(rows)});}},error:e=>this.formError.set(mapOpenApiError(e).message)});
  }
 }

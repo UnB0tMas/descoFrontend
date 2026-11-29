@@ -10,11 +10,14 @@
     <span class="nav-icon">
       <fa-icon [icon]="iconFor(item)" />
     </span>
+    @if (collapsed && item.code === 'DOCS' && documentUnread > 0) {
+      <span class="rounded-full bg-red-600 px-1 text-white text-xs" title="Avisos de la bandeja de entrada">{{ documentUnread }}</span>
+    }
 
     @if (!collapsed) {
       <span class="nav-label">{{ item.label }}</span>
       @if (item.code === 'DOCS' && documentUnread > 0) {
-        <span class="ml-auto rounded-full bg-red-600 px-2 text-white text-xs" title="Sin revisar">{{ documentUnread }}</span>
+        <span class="ml-auto rounded-full bg-red-600 px-2 text-white text-xs" title="Avisos de la bandeja de entrada">{{ documentUnread }}</span>
       }
 
       <fa-icon
@@ -48,6 +51,9 @@
              class="nav-child" (click)="navigate.emit()">
             <span class="child-marker"><fa-icon [icon]="childIcon" /></span>
             <span>{{ child.label }}</span>
+            @if (child.code === 'DOCS_RECIBIDOS' && documentUnread > 0) {
+              <span class="ml-auto rounded-full bg-red-600 px-2 text-white text-xs" title="Avisos sin leer">{{ documentUnread }}</span>
+            }
           </a>
         }
       }
@@ -66,10 +72,13 @@
     <span class="nav-icon">
       <fa-icon [icon]="iconFor(item)" />
     </span>
+    @if (collapsed && item.code === 'DOCS' && documentUnread > 0) {
+      <span class="rounded-full bg-red-600 px-1 text-white text-xs" title="Avisos de la bandeja de entrada">{{ documentUnread }}</span>
+    }
 
     @if (!collapsed) {
       <span class="nav-label">{{ item.label }}</span>
-      @if (item.code === 'DOCS' && documentUnread > 0) { <span class="ml-auto rounded-full bg-red-600 px-2 text-white text-xs" title="Documentos pendientes">{{documentUnread}}</span> }
+      @if (item.code === 'DOCS' && documentUnread > 0) { <span class="ml-auto rounded-full bg-red-600 px-2 text-white text-xs" title="Avisos de la bandeja de entrada">{{documentUnread}}</span> }
     }
   </a>
 }

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, ViewChild, AfterViewInit, effect, inject, signal, untracked } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { VisitasTabsComponent } from '../../components/visitas-tabs';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
@@ -27,7 +28,7 @@ import { SolicitudSalidaTecnicaModal } from '../../../../../../salidas/e2/adapte
 @Component({
   selector: 'app-mis-salidas-tecnicas',
   standalone: true,
-  imports: [DatePipe, FormsModule, RouterLink, FaIconComponent, PageHeaderComponent,
+  imports: [DatePipe, FormsModule, RouterLink, FaIconComponent, PageHeaderComponent, VisitasTabsComponent,
     ListViewSwitchComponent, RecordCardComponent, PaginatorComponent,
     LoadingStateComponent, ErrorStateComponent, EmptyStateComponent, ActionConfirmDialogComponent, SolicitudSalidaTecnicaModal],
   providers: [...provideSalidasE2()],
@@ -39,7 +40,7 @@ export class MisSalidasTecnicasPage implements AfterViewInit {
   @ViewChild(SolicitudSalidaTecnicaModal) private solicitudModal!: SolicitudSalidaTecnicaModal;
   abrirSolicitud(borradorId?:number):void{this.solicitudModal.open(borradorId);}
   ngAfterViewInit():void {
-    if(this.route.snapshot.queryParamMap.get('solicitar')!=='1')return;
+    if(this.route.snapshot.queryParamMap.get('solicitar')!=='1'||!this.canCreate())return;
     const borrador=Number(this.route.snapshot.queryParamMap.get('borrador'))||undefined;
     this.abrirSolicitud(borrador);
     void this.router.navigate([], {relativeTo:this.route,replaceUrl:true,queryParamsHandling:'merge',
@@ -70,7 +71,6 @@ export class MisSalidasTecnicasPage implements AfterViewInit {
   readonly uotId = this.uot.selectedId;
   canView(): boolean {return this.permissions.hasAll(['SALIDAS_VER', 'VISITAS_VER']);}
   canCreate(): boolean {return this.permissions.has('SALIDAS_CREAR');}
-  canSupervise(): boolean {return this.permissions.hasAll(['SALIDAS_LISTAR', 'SALIDAS_CONFIRMAR']);}
   vista: 'tabla' | 'tarjetas' = 'tabla';
   buscar = this.route.snapshot.queryParamMap.get('buscar') ?? '';
   estado = this.route.snapshot.queryParamMap.get('estado') ?? '';

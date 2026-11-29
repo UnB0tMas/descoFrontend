@@ -20,6 +20,13 @@ export interface ProductUotPolicy {
 
 export interface TechnicalProductProgram {
   programacionId: number;
+  solicitudId?: number;
+  tipoActividad?: string | null;
+  solicitante?: string | null;
+  aprobador?: string | null;
+  receptor?: string | null;
+  fechaSolicitud?: string;
+  fechaAprobacion?: string | null;
   uotId: number;
   almacenId: number;
   productoId: number;
@@ -51,6 +58,21 @@ export interface TechnicalProductProgramRequest {
   fechaFin?: string;
   archivoAutorizacionId?: number;
   observacion?: string;
+}
+
+export interface UniversalProductRequest extends Omit<TechnicalProductProgramRequest, 'productoId' | 'cantidad'> {
+  tipoActividad: string;
+  detalle: { productoId: number; cantidad: number }[];
+}
+
+export interface ProductRequestEvent {
+  eventoId: number;
+  tipoEvento: string;
+  cantidad?: number | null;
+  usuario?: string | null;
+  observacion?: string | null;
+  fechaHora: string;
+  movimientoId?: number | null;
 }
 
 export interface StockTransferInput {
@@ -129,6 +151,25 @@ export class LogisticsOperationsApiService {
         headers: { 'X-Idempotency-Key': key },
       }).pipe(map((response) => Number(unwrapApiResponse(response) ?? 0))),
     );
+  }
+
+  createMultiple(input: UniversalProductRequest) {
+    return this.idempotency.idempotent('productos:solicitud-multiple', input, (key) =>
+      this.http.post<ApiEnvelope<number>>(`${this.url}/programaciones/multiple`, input, {
+        headers: { 'X-Idempotency-Key': key },
+      }).pipe(map(response => Number(unwrapApiResponse(response) ?? 0))),
+    );
+  }
+
+  listRecipients(uotId: number) {
+    return this.http.get<ApiEnvelope<{ empleadoId: number; empleado: string }[]>>(`${this.url}/programaciones/receptores`, {
+      params: new HttpParams().set('uotId', String(uotId)),
+    }).pipe(map(response => unwrapApiResponse(response) ?? []));
+  }
+
+  programHistory(id: number) {
+    return this.http.get<ApiEnvelope<ProductRequestEvent[]>>(`${this.url}/programaciones/${id}/historial`)
+      .pipe(map(response => unwrapApiResponse(response) ?? []));
   }
 
   operateProgram(id: number, operacion: string, cantidad?: number, observacion?: string) {

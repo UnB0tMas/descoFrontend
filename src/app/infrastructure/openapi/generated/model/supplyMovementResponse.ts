@@ -23,8 +23,10 @@ export interface SupplyMovementResponse {
     cantidad?: number;
     fechaHora?: string;
     documentoReferencia?: string;
+    archivoSustentoId?: number;
+    archivoSustentoNombre?: string;
+    motivoSalida?: string;
     observacion?: string;
     usuario?: string;
     saldo?: number;
 }
-

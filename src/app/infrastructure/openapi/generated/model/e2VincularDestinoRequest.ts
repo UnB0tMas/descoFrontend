@@ -10,7 +10,7 @@
 
 
 export interface E2VincularDestinoRequest { 
-    destinoId: number;
+    destinoId?: number;
     predioId: number;
+    motivo?: string;
 }
-

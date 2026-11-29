@@ -2,13 +2,24 @@
   display: contents;
 }
 
-/* Variante de cierre de sesión; no altera los demás avisos. */
-.app-alert-logout-backdrop {
-  background: var(--desco-overlay) !important;
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+/* La alerta ocupa el top layer; el desenfoque se define globalmente. */
+.app-alert-overlay {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  background: transparent;
+  overflow: auto;
 }
 
+.app-alert-overlay:not([open]) { display: none; }
+.app-alert-overlay[open] { display: flex; }
+
+/* Variante de cierre de sesión; no altera los demás avisos. */
 .app-alert-logout-dialog {
   position: relative;
   max-width: 25rem;

@@ -88,7 +88,7 @@ export class CampaignSalePartnerDetailPage implements OnInit {
   readonly availableGrades = computed(() => this.grades().filter(g => g.variedadPaltaId === this.varietyId()));
   readonly onlyVariety = computed(() => this.varieties().length === 1 ? this.varieties()[0] : null);
   readonly onlyGrade = computed(() => this.availableGrades().length === 1 ? this.availableGrades()[0] : null);
-  readonly complete = computed(() => !!this.partner() && this.partner()!.asignadas === this.partner()!.devueltas);
+  readonly complete = computed(() => !!this.partner() && this.partner()!.asignadas > 0 && this.partner()!.asignadas === this.partner()!.devueltas);
   readonly confirmed = computed(() => this.partner()?.recepcionConfirmada === true);
   readonly canConfirm = computed(() => !this.readOnly && this.complete() && !this.confirmed() && !this.correction() &&
     this.detail()?.vigente === true && this.permissions.has('JABAS_CREAR') && !this.busy() && !this.loading());
@@ -323,7 +323,7 @@ export class CampaignSalePartnerDetailPage implements OnInit {
     const partner = this.partner();
     if (!partner || !this.canConfirm()) return;
     const answer = await this.confirm.show({ title: 'Confirmar entrega de jabas',
-      message: `¿Confirma las ${partner.asignadas} jabas registradas de ${partner.socioNombre}?`,
+      message: `Confirma las ${partner.asignadas} jabas registradas de ${partner.socioNombre}. Solo la fruta con peso neto positivo se incluirá en la venta.`,
       confirmLabel: 'Confirmar entrega', tone: 'primary' });
     if (!answer.confirmed || !this.canConfirm()) return;
     this.busy.set(true);

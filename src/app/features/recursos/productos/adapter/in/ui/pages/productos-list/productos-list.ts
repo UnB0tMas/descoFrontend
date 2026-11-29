@@ -1,3 +1,4 @@
+import { AppButtonComponent } from '../../../../../../../../shared/actions/app-button/app-button';
 import { DecimalPipe } from '@angular/common';
 import { afterNextRender, ChangeDetectionStrategy, Component, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -13,6 +14,7 @@ import { EmptyStateComponent } from '../../../../../../../../shared/data-display
 import { ErrorStateComponent } from '../../../../../../../../shared/data-display/error-state/error-state';
 import { LoadingStateComponent } from '../../../../../../../../shared/data-display/loading-state/loading-state';
 import { PaginatorComponent } from '../../../../../../../../shared/data-display/paginator/paginator';
+import { RecordCardComponent } from '../../../../../../../../shared/data-display/record-card/record-card';
 import { ListViewSwitchComponent, ListViewMode } from '../../../../../../../../shared/data-display/list-view-switch/list-view-switch';
 import { PageHeaderComponent } from '../../../../../../../../shared/layout/page-header/page-header';
 import { PageResult, emptyPageResult } from '../../../../../../../../shared/models/page-result.model';
@@ -26,7 +28,7 @@ type ProductViewMode = ListViewMode;
 @Component({
   selector: 'app-productos-list-page',
   standalone: true,
-  imports: [
+  imports: [AppButtonComponent, 
     DecimalPipe,
     RouterLink,
     FaIconComponent,
@@ -36,6 +38,7 @@ type ProductViewMode = ListViewMode;
     LoadingStateComponent,
     PaginatorComponent,
     ListViewSwitchComponent,
+    RecordCardComponent,
     PageHeaderComponent,
     ProductoFormComponent,
     ResourceImageComponent,

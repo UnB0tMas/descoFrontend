@@ -15,6 +15,7 @@ import { ErrorStateComponent } from '../../../../../../shared/data-display/error
 import { EmptyStateComponent } from '../../../../../../shared/data-display/empty-state/empty-state';
 import { EntityRegistrationModalComponent, EntityDraft, EntitySaveContext } from '../../../../../../shared/forms/person-registration/entity-registration-modal';
 import { E5UseCase } from '../../../application/use-case/e5.use-case';
+import { resumirGastosSinVenta } from '../../../domain/gastos-sin-venta.model';
 import { E5ExtrasApiService, E5Beneficiario, E5PagoBeneficiario } from './e5-extras-api.service';
 import { E5TableroResponse, E5LiquidacionesResponse } from '../../../../../../infrastructure/openapi/generated';
 import { PermissionService } from '../../../../../../core/access/permission.service';
@@ -53,12 +54,28 @@ export class E5PaymentsPage implements OnInit, OnDestroy {
   readonly options=signal<readonly CampaniaPago[]>([]);
   readonly loadingCampaigns=signal(false);
   readonly board=signal<E5TableroResponse|null>(null);
+  readonly gastosSinVenta=computed(()=>resumirGastosSinVenta(this.board()?.socios??[]));
+  readonly canViewRecepciones=computed(()=>this.permission.hasAll(['CAMPANIAS_VER','JABAS_LISTAR']));
   readonly liquidaciones=signal<E5LiquidacionesResponse|null>(null);
   readonly beneficiary=signal<E5Beneficiario|null>(null);
   readonly receptor=signal<{id:number; nombre:string; documento:string}|null>(null);
+  readonly fondosDisponibles=computed(()=>{
+    const saldo=this.beneficiary()?.fondosDisponibles;
+    return typeof saldo==='number'&&Number.isFinite(saldo)?saldo:null;
+  });
+  readonly canViewCobros=computed(()=>this.permission.has('COBROS_VER'));
+  fondosInsuficientes():boolean {
+    const saldo=this.fondosDisponibles();
+    return saldo!==null&&!!this.selected&&saldo+0.0000001<this.selected.saldo;
+  }
+  fondosFaltantes():number {
+    const saldo=this.fondosDisponibles();
+    return saldo===null?0:Math.max(0,Math.ceil(((this.selected?.saldo??0)-saldo)*100-0.000001)/100);
+  }
   readonly loading=signal(false);
   readonly busy=signal(false);
   readonly error=signal<string|null>(null);
+  readonly paymentError=signal<string|null>(null);
   readonly view=signal<'table'|'cards'>('table');
   readonly detailIcon=faEye;
   readonly payIcon=faMoneyBillTransfer;
@@ -202,6 +219,7 @@ export class E5PaymentsPage implements OnInit, OnDestroy {
   }
   abrirPago(row:SocioPago):void {
     if(!this.canPayRow(row)||this.busy())return;
+    this.paymentError.set(null);
     this.selected=row;this.beneficiary.set(null);this.receptor.set(null);
     this.medio='EFECTIVO';this.referencia='';this.motivoEntrega='';this.clearProof();
     this.busy.set(true);
@@ -243,7 +261,7 @@ export class E5PaymentsPage implements OnInit, OnDestroy {
   readonly esTercero=computed(()=>!!this.receptor()?.id&&this.receptor()?.id!==this.beneficiary()?.beneficiarioPersonaId);
   validPayment():boolean {
     const s=this.selected,r=this.receptor();
-    return !!s&&this.canPayRow(s)&&!!r&&r.id>0&&!this.busy()
+    return !!s&&this.canPayRow(s)&&!!r&&r.id>0&&!this.busy()&&!this.fondosInsuficientes()
       &&(this.medio==='YAPE'?/^\d{3}$/.test(this.referencia.trim()):
         this.medio==='DEPOSITO'?this.referencia.trim().length>0:
         this.medio==='PLIN'?this.referencia.trim().length<=60:!this.referencia.trim())
@@ -255,6 +273,7 @@ export class E5PaymentsPage implements OnInit, OnDestroy {
     const body:E5PagoBeneficiario={importe:s.saldo,medioPago:this.medio,
       referencia:this.referencia.trim()||undefined,beneficiarioPersonaId:r.id,
       motivoEntrega:this.esTercero()?this.motivoEntrega.trim():undefined};
+    this.paymentError.set(null);
     this.busy.set(true);
     // El archivo es opcional; se carga primero y se vincula al pago en la misma
     // transacción SQL que registra al receptor. Los reintentos reutilizan su ID.
@@ -276,6 +295,25 @@ export class E5PaymentsPage implements OnInit, OnDestroy {
       finalize(()=>this.busy.set(false)),
     ).subscribe({next:()=>{this.toast.success('Pago confirmado');
         this.payDialog.nativeElement.close();this.clearProof();this.load();},
-        error:e=>this.toast.error('No se confirmó el pago',mapOpenApiError(e).message)});
+        error:e=>{
+          const error=mapOpenApiError(e);
+          this.paymentError.set(error.message);
+          // Si el saldo cambió después de abrir el modal, volver a consultarlo.
+          if(error.code==='E5_PAGO_51744')this.refreshFunds(s.liquidacionId);
+        }});
+  }
+  actualizarFondos():void {
+    if(this.selected&&!this.busy()){
+      this.refreshFunds(this.selected.liquidacionId);
+      const campaignId=this.campaignId;
+      this.api.tablero(campaignId).subscribe({next:b=>{
+        if(this.campaignId===campaignId)this.board.set(b);
+      },error:()=>{}});
+    }
+  }
+  private refreshFunds(liquidacionId:number):void {
+    this.extras.beneficiario(liquidacionId).subscribe({next:b=>{
+      if(this.selected?.liquidacionId===liquidacionId&&this.payDialog.nativeElement.open)this.beneficiary.set(b);
+    },error:()=>{}});
   }
 }

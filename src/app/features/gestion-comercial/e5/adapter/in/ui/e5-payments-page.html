@@ -115,12 +115,35 @@
       <button type="button" class="admin-icon-button" (click)="closePay()" [disabled]="busy()" aria-label="Cerrar">×</button>
     </header>
     <div class="e5-payment-body">
+      @if(paymentError()){<div class="admin-inline-error" role="alert">{{paymentError()}}</div>}
       <section class="e5-payment-overview" aria-label="Liquidación seleccionada">
         <div class="e5-payment-socio"><small>Socio</small><strong>{{selected?.socio}}</strong>
           <span>{{beneficiary()?.documento||'Documento no disponible'}}</span></div>
         <div class="e5-payment-amount"><small>Total a pagar</small>
           <strong>{{selected?.saldo??0|currency:'PEN':'S/ ':'1.2-2'}}</strong></div>
       </section>
+      @if(fondosDisponibles()!==null){
+        <section class="e5-payment-section" aria-label="Fondos de la campaña">
+          <div class="e5-payment-section-title"><h3>Fondos disponibles</h3>
+            <strong>{{((fondosDisponibles()??0)>0?fondosDisponibles():0) | currency:'PEN':'S/ ':'1.2-2'}}</strong>
+          </div>
+          @if(fondosInsuficientes()){
+            <div class="admin-inline-error" role="alert">Faltan {{fondosFaltantes() | currency:'PEN':'S/ ':'1.2-2'}} para completar este pago. Revisa los cobros y gastos de la campaña.</div>
+            @if(gastosSinVenta().socios>0){
+              <p>{{gastosSinVenta().socios}} {{gastosSinVenta().socios===1?'socio tiene':'socios tienen'}} gastos sin venta confirmada ({{gastosSinVenta().importe | currency:'PEN':'S/ ':'1.2-2'}}). Revisa las recepciones. Si no hay ventas, la cuota requiere regularización.</p>
+            }
+            <div class="e5-payment-receiver-actions">
+              @if(canViewRecepciones()){
+                <a class="admin-secondary-button" [routerLink]="['/gestion-comercial/campanias',campaignId]" [queryParams]="{tab:'venta',recepcion:'pendiente'}">Revisar recepciones</a>
+              }
+              @if(canViewCobros()){
+                <a class="admin-secondary-button" [routerLink]="['/gestion-comercial/finanzas-apappss',campaignId]" [queryParams]="{tab:'cobros'}">Ir a cobros</a>
+              }
+              <button type="button" class="admin-secondary-button" [disabled]="busy()" (click)="actualizarFondos()">Actualizar fondos</button>
+            </div>
+          }
+        </section>
+      }
       <section class="e5-payment-section" aria-label="Persona que recibe el pago">
         <div class="e5-payment-section-title"><h3>Recibe el pago</h3>
           @if(esTercero()){<span class="e5-payment-flag">Tercero</span>}

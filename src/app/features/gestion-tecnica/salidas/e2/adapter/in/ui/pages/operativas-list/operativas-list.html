@@ -1,17 +1,17 @@
 <div class="desco-page e2-page">
-  <app-page-header title="Salidas operativas" eyebrow="Gestión técnica" [icon]="icon">
+  <app-page-header title="Salidas de campo" subtitle="Gestiona las solicitudes, aprobaciones y recursos de la unidad territorial." eyebrow="Gestión técnica" [icon]="icon">
     <div pageActions class="flex flex-wrap gap-2">
       <a class="admin-secondary-button" routerLink="/gestion-tecnica/salidas/historico">Histórico</a>
-      <a class="admin-secondary-button" routerLink="/documentos-evidencias/salidas">Mis documentos</a>
       <button *appPermission="'SALIDAS_CREAR'" type="button" class="admin-primary-button" (click)="openCreate()">
         <fa-icon [icon]="addIcon" /> Nueva salida
       </button>
     </div>
   </app-page-header>
+  @if(!convenioId){<app-visitas-tabs area="salidas" active="uot" class="mt-4" />}
   <section class="admin-surface mt-4">
     <div class="admin-toolbar e2-toolbar">
       <div class="admin-field e2-toolbar-search"><label for="e2Buscar">Buscar en esta página</label>
-        <input id="e2Buscar" class="admin-input" [(ngModel)]="buscar" (keyup.enter)="applySearch()" placeholder="Buscar por nombre o código" /></div>
+        <input id="e2Buscar" class="admin-input" [(ngModel)]="buscar" (keyup.enter)="applySearch()" placeholder="Nombre, código o responsable" /></div>
       <button type="button" class="admin-secondary-button" (click)="applySearch()"><fa-icon [icon]="searchIcon" /> Buscar</button>
       <div class="admin-field"><label for="e2Estado">Estado</label>
         <select id="e2Estado" class="admin-select" [(ngModel)]="estado" (change)="page=1;load()">
@@ -21,19 +21,19 @@
           <option value="EN_RETORNO">Por inspeccionar</option><option value="CERRADA">Cerrada</option>
           <option value="RECHAZADA">Rechazada</option><option value="CANCELADA">Cancelada</option>
         </select></div>
-      <button type="button" class="admin-icon-button" title="Actualizar" aria-label="Actualizar" (click)="load()" [disabled]="loading()"><fa-icon [icon]="refreshIcon" /></button>
-    </div>
-    <div class="e2-listbar"><button class="admin-secondary-button" type="button" [class.e2-active-filter]="estado==='SOLICITADA'" [attr.aria-pressed]="estado==='SOLICITADA'" [disabled]="loading()" (click)="showPending()">@if(loading()){<span class="loading loading-spinner loading-xs"></span>}{{estado==='SOLICITADA'?'Ver todas':'Por aprobar ('+pendingCount()+')'}}</button>
-      <app-list-view-switch class="technical-view-switch" appearance="segmented" label="Vista" [view]="vista==='tabla'?'table':'cards'" (viewChange)="vista=$event==='table'?'tabla':'tarjetas'" />
+      <button type="button" class="admin-secondary-button e2-refresh-action" title="Actualizar" aria-label="Actualizar" (click)="load()" [disabled]="loading()"><fa-icon [icon]="refreshIcon" [class.animate-spin]="loading()" /></button>
+      <button class="admin-secondary-button" type="button" [class.e2-active-filter]="estado==='SOLICITADA'" [attr.aria-pressed]="estado==='SOLICITADA'" [disabled]="loading()" (click)="showPending()">@if(loading()){<span class="loading loading-spinner loading-xs"></span>}{{estado==='SOLICITADA'?'Ver todas':'Por aprobar ('+pendingCount()+')'}}</button>
+      <app-list-view-switch class="e2-view-switch" appearance="segmented" label="Vista" [view]="vista==='tabla'?'table':'cards'" (viewChange)="vista=$event==='table'?'tabla':'tarjetas'" />
     </div>
     @if(loading()){<app-loading-state title="Cargando salidas" message="Consultando registros."/>}
     @else if(error()){<app-error-state [message]="error()||'No se pudo consultar.'" (retry)="load()"/>}
     @else if(!filtered().length){<app-empty-state title="Sin salidas" message="No se encontraron registros."/>}
     @else if(vista==='tabla'){
       <div class="admin-table-wrap e2-scroll" tabindex="0" role="region" aria-label="Listado de salidas, desplazamiento horizontal">
-        <table class="admin-table e2-table"><thead><tr><th>Salida</th><th>Solicitada</th><th>Inicio previsto</th><th>Fin previsto</th><th>Estado</th><th class="text-right">Acciones</th></tr></thead>
+        <table class="admin-table e2-table"><thead><tr><th>Salida</th><th>Responsable</th><th>Solicitada</th><th>Inicio previsto</th><th>Fin previsto</th><th>Estado</th><th class="text-right">Acciones</th></tr></thead>
           <tbody>@for(s of filtered();track s.salidaId){<tr>
             <td><strong>{{s.nombre}}</strong><small class="e2-subline">#{{s.salidaId}}</small></td>
+            <td>{{s.responsableNombre || 'Sin identificar'}}</td>
             <td>{{s.fechaSolicitud|date:'dd/MM/yyyy HH:mm'}}</td><td>{{s.fechaInicioPrevista|date:'dd/MM/yyyy HH:mm'}}</td>
             <td>{{s.fechaFinPrevista?(s.fechaFinPrevista|date:'dd/MM/yyyy HH:mm'):'—'}}</td>
             <td><span class="admin-status" [class.admin-status--active]="s.estado==='APROBADA'||s.estado==='CERRADA'" [class.admin-status--info]="s.estado==='SOLICITADA'||s.estado==='EN_EJECUCION'">{{s.estado}}</span></td>
@@ -48,12 +48,15 @@
       </div>
     } @else {
       <div class="desco-record-grid technical-record-cards e2-cards">@for(s of filtered();track s.salidaId){
-        <app-record-card class="e2-record-card">
-          <header><strong>{{s.nombre}}</strong><span class="admin-status">{{s.estado}}</span></header>
-          <dl class="technical-record-data"><div><dt>Solicitud</dt><dd>{{s.fechaSolicitud|date:'dd/MM/yyyy HH:mm'}}</dd></div>
+        <app-record-card layout="catalog" density="compact" class="e2-record-card">
+          <header class="catalog-header--stacked">
+            <div class="catalog-context"><span class="admin-entity-icon"><fa-icon [icon]="icon" /></span><small>#{{s.salidaId}}</small></div>
+            <span class="admin-status resource-status" [class.admin-status--active]="s.estado==='APROBADA'||s.estado==='CERRADA'" [class.admin-status--info]="s.estado==='SOLICITADA'||s.estado==='EN_EJECUCION'">{{s.estado}}</span>
+            <div class="catalog-title"><h3>{{s.nombre}}</h3></div>
+          </header>
+          <dl><div class="catalog-wide"><dt>Responsable</dt><dd>{{s.responsableNombre || 'Sin identificar'}}</dd></div><div><dt>Solicitud</dt><dd>{{s.fechaSolicitud|date:'dd/MM/yyyy HH:mm'}}</dd></div>
             <div><dt>Inicio</dt><dd>{{s.fechaInicioPrevista|date:'dd/MM/yyyy HH:mm'}}</dd></div>
-            <div><dt>Fin</dt><dd>{{s.fechaFinPrevista?(s.fechaFinPrevista|date:'dd/MM/yyyy HH:mm'):'—'}}</dd></div>
-            <div><dt>Código</dt><dd>#{{s.salidaId}}</dd></div></dl>
+            <div class="catalog-wide"><dt>Fin previsto</dt><dd>{{s.fechaFinPrevista?(s.fechaFinPrevista|date:'dd/MM/yyyy HH:mm'):'—'}}</dd></div></dl>
           <footer><div class="admin-row-actions"><button class="admin-icon-button" type="button" title="Detalles" aria-label="Ver detalles" (click)="open(s.salidaId)"><fa-icon [icon]="viewIcon" /></button>
               @if(s.estado==='BORRADOR'){<button *appPermission="'SALIDAS_EDITAR'" class="admin-icon-button" type="button" title="Editar" aria-label="Editar" [disabled]="editingLoading()!==null||saving()" (click)="editar(s.salidaId)">@if(editingLoading()===s.salidaId){<span class="loading loading-spinner loading-xs"></span>}@else{<fa-icon [icon]="editIcon" />}</button>
                <button *appPermission="'SALIDAS_EDITAR'" class="admin-icon-button" type="button" title="Eliminar" aria-label="Eliminar borrador" (click)="eliminar(s)"><fa-icon [icon]="trashIcon" /></button>}
@@ -88,4 +91,4 @@
 
 <app-action-confirm-dialog />
 
-<app-solicitud-salida-tecnica-modal (completed)="load()" />
+<app-solicitud-salida-tecnica-modal [navigateAfterSubmit]="false" (completed)="load()" />

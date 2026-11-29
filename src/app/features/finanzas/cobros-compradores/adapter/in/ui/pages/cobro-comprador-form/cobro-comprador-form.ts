@@ -1,3 +1,4 @@
+import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
@@ -8,8 +9,9 @@ import { ToastService } from '../../../../../../../../shared/feedback/toast-cent
 import { E3FileDropzoneComponent } from '../../../../../../../../shared/files/file-dropzone/file-dropzone';
 import { RegistrarCobroCompradorUseCase } from '../../../../../application/use-case/registrar-cobro-comprador.use-case';
 import { SubirDocumentoEvidenciaUseCase } from '../../../../../../../documentos-evidencias/application/use-case/subir-documento-evidencia.use-case';
+import { ResumenCobroCampania } from '../../../../../domain/resumen-cobro-campania.model';
 export interface CobroCompradorFormResult { saved:boolean; id?:number; }
-@Component({selector:'app-cobro-comprador-form',standalone:true,imports:[ReactiveFormsModule,FaIconComponent,E3FileDropzoneComponent],
+@Component({selector:'app-cobro-comprador-form',standalone:true,imports:[ReactiveFormsModule,FaIconComponent,E3FileDropzoneComponent,CurrencyPipe],
  templateUrl:'./cobro-comprador-form.html',styleUrl:'./cobro-comprador-form.css',changeDetection:ChangeDetectionStrategy.OnPush})
 export class CobroCompradorFormComponent {
  @ViewChild('dialog',{static:true}) private dialog!:ElementRef<HTMLDialogElement>;
@@ -20,6 +22,7 @@ export class CobroCompradorFormComponent {
  private resolver:((r:CobroCompradorFormResult)=>void)|null=null;
  readonly saving=signal(false);readonly campaniaFijada=signal(false);readonly compradorNombre=signal('');
  readonly error=signal<string|null>(null);readonly pageIcon=faCashRegister;readonly saveIcon=faFloppyDisk;readonly closeIcon=faXmark;
+ readonly resumen=signal<ResumenCobroCampania|null>(null);
  readonly tope=signal<number|null>(null);readonly archivo=signal<File|null>(null);
  readonly archivos=computed(()=>this.archivo()?[this.archivo()!]:[]);
  readonly subiendoComprobante=signal(false);
@@ -31,12 +34,26 @@ export class CobroCompradorFormComponent {
  constructor(){this.form.controls.medioPago.valueChanges.subscribe(m=>{
   const cash=m==='EFECTIVO';this.efectivo.set(cash);
   if(cash)this.form.controls.numeroOperacion.setValue('',{emitEvent:false});
+  this.form.controls.numeroOperacion.setValidators(cash?[Validators.maxLength(120)]:[Validators.required,Validators.maxLength(120)]);
+  this.form.controls.numeroOperacion.updateValueAndValidity({emitEvent:false});
  });}
- open(campaniaVentaId=0,operativoVentaId=0,comprador='',saldoMax?:number):Promise<CobroCompradorFormResult>{
-  this.form.reset({campaniaVentaId,operativoVentaId,importe:0,moneda:'PEN',medioPago:'TRANSFERENCIA',numeroOperacion:''});
-  this.efectivo.set(false);this.archivo.set(null);this.subiendoComprobante.set(false);this.tope.set(saldoMax===undefined?null:Math.max(0,saldoMax));
+ open(campaniaVentaId=0,operativoVentaId=0,comprador='',saldoMax?:number,resumen?:ResumenCobroCampania):Promise<CobroCompradorFormResult>{
+  this.resumen.set(resumen??null);
+  const limite=resumen?.saldoRegistrable??saldoMax;
+  this.tope.set(limite===undefined?null:Math.max(0,limite));
+  const validadores=[Validators.required,Validators.min(.01),Validators.pattern(/^\d+(\.\d{1,2})?$/)];
+  if(this.tope()!==null)validadores.push(Validators.max(this.tope()!));
+  this.form.controls.importe.setValidators(validadores);
+  this.form.reset({campaniaVentaId,operativoVentaId,importe:this.tope()??0,moneda:'PEN',medioPago:'TRANSFERENCIA',numeroOperacion:''});
+  this.form.controls.numeroOperacion.setValidators([Validators.required,Validators.maxLength(120)]);
+  this.form.controls.numeroOperacion.updateValueAndValidity({emitEvent:false});
+  this.efectivo.set(false);this.archivo.set(null);this.subiendoComprobante.set(false);
   this.campaniaFijada.set(campaniaVentaId>0);this.compradorNombre.set(comprador);this.error.set(null);
   this.dialog.nativeElement.showModal();return new Promise(r=>this.resolver=r);
+ }
+ completarSaldo():void{
+  const saldo=this.tope();
+  if(saldo!==null&&saldo>0&&!this.saving()){this.form.controls.importe.setValue(saldo);this.form.controls.importe.markAsTouched();this.error.set(null);}
  }
  cambiarArchivo(files:File[]):void{this.archivo.set(files[0]??null);this.error.set(null);}
  archivoInvalido(message:string):void{this.error.set(message);}
@@ -68,7 +85,7 @@ export class CobroCompradorFormComponent {
        this.finish({saved:true,id});}
      });
     },
-    error:e=>{this.saving.set(false);const m=mapOpenApiError(e).message;this.error.set(m);this.toast.error('No se pudo registrar el cobro',m);}
+    error:e=>{this.saving.set(false);const m=mapOpenApiError(e).message;this.error.set(m);}
   });
  }
  private finish(r:CobroCompradorFormResult):void{if(this.dialog.nativeElement.open)this.dialog.nativeElement.close();this.resolver?.(r);this.resolver=null;}

@@ -33,5 +33,6 @@ export interface E2SalidaDetalleResponse {
     visitas?: Array<E2VisitaResponse>;
     historial?: Array<E2EventoResponse>;
     observacionRetorno?: string;
+    custodiaEntregaPermitida?: boolean;
+    custodiaInspeccionPermitida?: boolean;
 }
-

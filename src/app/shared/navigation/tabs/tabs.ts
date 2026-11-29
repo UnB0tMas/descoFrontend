@@ -22,6 +22,7 @@ export class TabsComponent {
   @Input() tabs: readonly DescoTab[] = [];
   @Input() active: string | null = null;
   @Input() label = 'Secciones';
+  @Input() appearance: 'line' | 'panel' = 'line';
   @Output() readonly activeChange = new EventEmitter<string>();
 
   activate(tab: DescoTab): void {

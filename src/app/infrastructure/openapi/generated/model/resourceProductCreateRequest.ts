@@ -30,4 +30,6 @@ export interface ResourceProductCreateRequest {
     permiteVenta: boolean;
     precioVenta?: number;
     monedaVenta?: string;
+    suministroId?: number;
+    permiteSalidaTecnica?: boolean;
 }

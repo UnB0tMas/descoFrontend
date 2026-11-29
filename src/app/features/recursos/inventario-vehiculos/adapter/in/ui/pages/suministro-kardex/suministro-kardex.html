@@ -1,0 +1,64 @@
+<div class="desco-page">
+  <app-page-header title="Kardex del suministro" [subtitle]="supply()?.nombre ?? null"
+    [icon]="pageIcon" [showBack]="true" (back)="back()">
+    <div pageActions class="flex flex-wrap items-center gap-2">
+      <app-button label="Actualizar" [icon]="refreshIcon" [iconOnly]="true"
+        [disabled]="loading() || movementOpen()" (pressed)="load()" />
+      @if (supply(); as item) {
+        <app-button *appPermission="'INVENTARIO_EDITAR'" label="Registrar entrada"
+          [icon]="entryIcon" [iconOnly]="true" tone="primary"
+          [disabled]="loading() || movementOpen()" (pressed)="move('ENTRADA')" />
+        <app-button *appPermission="'INVENTARIO_EDITAR'" label="Registrar salida"
+          [icon]="exitIcon" [iconOnly]="true" tone="secondary"
+          [disabled]="loading() || movementOpen() || (item.stockDisponible ?? 0) <= 0"
+          (pressed)="move('AJUSTE_SALIDA')" />
+      }
+    </div>
+  </app-page-header>
+
+  <div class="mt-5 grid min-w-0 gap-4">
+    @if (loading()) {
+      <app-loading-state title="Cargando suministro" variant="detail" />
+    } @else if (errorMessage(); as error) {
+      <app-error-state [message]="error" (retry)="load()" />
+    } @else if (supply(); as item) {
+      <div class="grid min-w-0 gap-4 xl:grid-cols-2">
+        <app-detail-card title="Datos del suministro" [icon]="supplyIcon">
+          <app-detail-grid>
+            <app-detail-field label="Código" [value]="item.codigo" />
+            <app-detail-field label="Nombre" [value]="item.nombre" />
+            <app-detail-field label="UOT" [value]="item.uotNombre" />
+            <app-detail-field label="Unidad de medida" [value]="item.unidadMedida" />
+            <app-detail-field label="Uso técnico" [value]="item.permiteSalidaTecnica === false ? 'Deshabilitado' : 'Habilitado'" />
+            <app-detail-field label="Reposición" [value]="item.requiereReposicion ? 'Reponer' : 'Correcto'" />
+          </app-detail-grid>
+        </app-detail-card>
+        <app-detail-card title="Stock técnico" [icon]="stockIcon">
+          <app-detail-grid>
+            <app-detail-field label="Stock actual" [value]="quantity(item.stockActual ?? item.stock)" />
+            <app-detail-field label="Stock reservado" [value]="quantity(item.stockReservado)" />
+            <app-detail-field label="Stock disponible" [value]="quantity(item.stockDisponible)" />
+            <app-detail-field label="Stock mínimo" [value]="quantity(item.stockMinimo)" />
+          </app-detail-grid>
+        </app-detail-card>
+      </div>
+
+      <app-detail-card title="Historial de movimientos" [icon]="pageIcon">
+        <ng-template #documentCell let-row>
+          @if (row.archivoSustentoId) {
+            <app-button [label]="row.archivoSustentoNombre || 'Descargar documento'" [icon]="documentIcon"
+              [iconOnly]="true" [disabled]="downloading() !== null" (pressed)="downloadDocument(row)" />
+          } @else { {{ row.documentoReferencia || '—' }} }
+        </ng-template>
+        <app-data-table [columns]="columns" [rows]="rows()" [cellTemplates]="{ documentoReferencia: documentCell }" appearance="admin" density="compact"
+          trackByKey="suministroMovimientoId" emptyMessage="No hay movimientos registrados." />
+        @if (movements().length > 0) {
+          <app-paginator [page]="page()" [size]="size()" [totalRecords]="movements().length"
+            [totalPages]="totalPages()" (pageChange)="page.set($event)" (sizeChange)="changeSize($event)" />
+        }
+      </app-detail-card>
+    }
+  </div>
+</div>
+
+<app-suministro-form />

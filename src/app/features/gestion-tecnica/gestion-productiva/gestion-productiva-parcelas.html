@@ -1,12 +1,12 @@
 <div class="desco-page gp-page">
   <app-breadcrumb variant="compact" [showHome]="false"
-    [segments]="[{label:'Productores',url:'/gestion-tecnica/gestion-productiva'},
+    [segments]="[{label:desdeVisita?'Detalle de visita':'Productores',url:rutaRegreso.join('/').replace('//','/'),queryParams:parametrosRegreso},
                  {label:predioNombre(),url:''}]" />
   <app-page-header [title]="predioNombre()" eyebrow="Gestión productiva · Parcelas"
     subtitle="Selecciona una parcela para consultar sus actividades, censos, sanidad y evaluaciones."
     [icon]="pageIcon">
     <div pageActions class="flex flex-wrap gap-2">
-      <a routerLink="/gestion-tecnica/gestion-productiva" class="admin-secondary-button"><fa-icon [icon]="backIcon" /> Productores</a>
+      <a [routerLink]="rutaRegreso" [queryParams]="parametrosRegreso" class="admin-secondary-button"><fa-icon [icon]="backIcon" /> {{desdeVisita?'Volver a la visita':'Productores'}}</a>
       <button type="button" class="admin-secondary-button" [disabled]="loading()" (click)="load()"><fa-icon [icon]="refreshIcon" /> Actualizar</button>
       <button *appPermission="'CULTIVOS_CREAR'" type="button" class="admin-primary-button" (click)="create()"><fa-icon [icon]="addIcon" /> Nueva parcela</button>
     </div>
@@ -30,7 +30,7 @@
         <ng-template #parcelaCell let-p><div class="admin-stack-copy"><strong>{{p.nombre}}</strong><span>{{p.codigo}}</span></div></ng-template>
         <ng-template #estadoCell let-p><span class="admin-status" [class.admin-status--active]="p.estado" [class.admin-status--inactive]="!p.estado">{{p.estado ? 'Activa' : 'Inactiva'}}</span></ng-template>
         <ng-template #accionesCell let-p><div class="admin-row-actions gp-activity-actions">
-          <a *appPermission="'CULTIVOS_VER'" class="admin-icon-button" [routerLink]="['/gestion-tecnica/gestion-productiva/predios',predioId,'parcelas',p.parcelaId]" [attr.aria-label]="'Seguimiento de ' + p.nombre" title="Detalles de parcela"><fa-icon [icon]="viewIcon" /></a>
+          <a *appPermission="'CULTIVOS_VER'" class="admin-icon-button" [routerLink]="['/gestion-tecnica/gestion-productiva/predios',predioId,'parcelas',p.parcelaId]" queryParamsHandling="preserve" [attr.aria-label]="'Seguimiento de ' + p.nombre" title="Detalles de parcela"><fa-icon [icon]="viewIcon" /></a>
           <button *appPermission="'CULTIVOS_EDITAR'" type="button" class="admin-icon-button" [attr.aria-label]="'Editar ' + p.nombre" title="Editar parcela" [disabled]="!actuacionPermitida() || editing() || !p.estado" (click)="edit(p)"><fa-icon [icon]="editIcon" /></button>
           <button *appPermission="'CULTIVOS_RETIRAR'" type="button" class="admin-icon-button admin-icon-button--danger" [disabled]="!actuacionPermitida() || editing()||!p.estado" (click)="eliminar(p)" title="Eliminar parcela" [attr.aria-label]="'Eliminar '+p.nombre"><fa-icon [icon]="deleteIcon" /></button>
         </div></ng-template>
@@ -46,7 +46,7 @@
                 [class.admin-status--inactive]="!p.estado">{{p.estado ? 'Activa' : 'Inactiva'}}</span>
               <div recordActions class="gp-activity-actions gp-card-icon-actions">
                 <a *appPermission="'CULTIVOS_VER'" class="admin-icon-button"
-                  [routerLink]="['/gestion-tecnica/gestion-productiva/predios',predioId,'parcelas',p.parcelaId]"
+                  [routerLink]="['/gestion-tecnica/gestion-productiva/predios',predioId,'parcelas',p.parcelaId]" queryParamsHandling="preserve"
                   title="Detalles de parcela" [attr.aria-label]="'Ver detalles de '+p.nombre">
                   <fa-icon [icon]="viewIcon" />
                 </a>

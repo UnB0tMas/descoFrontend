@@ -12,6 +12,6 @@ import { E2EstadoBienRequest } from './e2EstadoBienRequest';
 
 export interface E2RetornoRequest { 
     observacionGeneral: string;
+    justificacionSinVisita?: string;
     bienes: Array<E2EstadoBienRequest>;
 }
-

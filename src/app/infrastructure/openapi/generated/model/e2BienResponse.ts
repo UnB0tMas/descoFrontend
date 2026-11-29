@@ -17,5 +17,13 @@ export interface E2BienResponse {
     resultadoDeclarado?: string;
     resultadoValidado?: string;
     observacion?: string;
+    observacionEntrega?: string;
+    observacionRecepcion?: string;
+    cantidadEntregada?: number;
+    cantidadConsumida?: number;
+    cantidadPendiente?: number;
+    cantidadAptaDeclarada?: number;
+    consumoAdicionalDeclarado?: number;
+    cantidadAptaValidada?: number;
+    consumoAdicionalValidado?: number;
 }
-

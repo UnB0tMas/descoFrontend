@@ -1,7 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  HostListener,
+  afterRenderEffect,
+  ElementRef,
+  OnDestroy,
+  viewChild,
   inject,
 } from '@angular/core';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
@@ -26,17 +29,50 @@ import { AppAlertService } from './app-alert.service';
   styleUrl: './app-alert.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AppAlertComponent {
+export class AppAlertComponent implements OnDestroy {
+  private readonly dialogRef = viewChild<ElementRef<HTMLDialogElement>>('dialog');
   readonly alertService = inject(AppAlertService);
   readonly closeIcon = faXmark;
 
-  @HostListener('document:keydown.escape')
-  onEscape(): void {
-    const current = this.alertService.current();
+  constructor() {
+    afterRenderEffect(() => {
+      const current = this.alertService.current();
+      const dialog = this.dialogRef()?.nativeElement;
+      if (!dialog?.isConnected) return;
+      if (current && !dialog.open) dialog.showModal();
+      else if (!current && dialog.open) dialog.close();
+    });
+  }
 
-    if (current?.config.dismissible) {
-      this.alertService.cancel();
+  onCancel(event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (this.alertService.current()?.config.dismissible) this.cancel();
+  }
+
+  onBackdropClick(event: MouseEvent): void {
+    if (event.target === this.dialogRef()?.nativeElement && this.alertService.current()?.config.dismissible) {
+      this.cancel();
     }
+  }
+
+  cancel(): void {
+    this.closeDialog();
+    this.alertService.cancel();
+  }
+
+  confirm(): void {
+    this.closeDialog();
+    this.alertService.confirm();
+  }
+
+  ngOnDestroy(): void {
+    this.closeDialog();
+  }
+
+  private closeDialog(): void {
+    const dialog = this.dialogRef()?.nativeElement;
+    if (dialog?.open) dialog.close();
   }
 
   iconFor(request: AppAlertRequest) {

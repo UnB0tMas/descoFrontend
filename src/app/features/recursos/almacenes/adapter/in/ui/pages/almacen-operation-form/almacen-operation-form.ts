@@ -20,8 +20,6 @@ import {
   faArrowRightArrowLeft,
   faBoxesStacked,
   faFloppyDisk,
-  faFileArrowUp,
-  faFileCircleCheck,
   faPlus,
   faShareNodes,
   faTrashCan,
@@ -85,7 +83,6 @@ export interface WarehouseOperationOptions {
 export class AlmacenOperationFormComponent {
   @ViewChild('dialog', { static: true })
   private readonly dialogRef!: ElementRef<HTMLDialogElement>;
-  @ViewChild('supportFileInput') private supportFileInput?: ElementRef<HTMLInputElement>;
 
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(ResourceApiService);
@@ -108,13 +105,11 @@ export class AlmacenOperationFormComponent {
   readonly initialDistrictCode = signal('');
   readonly initialPopulationCenterId = signal<number | null>(null);
   readonly configureSupportFile = signal<File | null>(null);
-  readonly supportDragActive = signal(false);
-  readonly supportPhase = signal<'idle' | 'upload' | 'register'>('idle');
+  readonly configureSupportFiles = computed(() => {
+    const file = this.configureSupportFile();
+    return file ? [file] : [];
+  });
   readonly supportFileError = signal<string | null>(null);
-  readonly supportFileIcon = faFileArrowUp;
-  readonly supportSelectedIcon = faFileCircleCheck;
-  readonly supportRemoveIcon = faTrashCan;
-  readonly maxSupportFileBytes = 10 * 1024 * 1024;
 
   readonly today = todayLocalIsoDate();
 
@@ -305,7 +300,6 @@ export class AlmacenOperationFormComponent {
     almacenId: [0, [Validators.required, Validators.min(1)]],
     tipo: [ResourceMovementRegisterRequestTipoEnum.Compra, [Validators.required]],
     naturaleza: [ResourceMovementRegisterRequestNaturalezaEnum.E, [Validators.required]],
-    documentoReferencia: ['', [Validators.maxLength(120)]],
     observacion: ['', [Validators.maxLength(500)]],
     detalle: this.fb.array([this.createLine()]),
   });
@@ -408,7 +402,6 @@ export class AlmacenOperationFormComponent {
       naturaleza: this.movementNature() === 'S'
         ? ResourceMovementRegisterRequestNaturalezaEnum.S
         : ResourceMovementRegisterRequestNaturalezaEnum.E,
-      documentoReferencia: '',
       observacion: '',
     });
     this.movementForm.controls.uotId[
@@ -418,6 +411,10 @@ export class AlmacenOperationFormComponent {
     const selectedWarehouse = selection?.warehouseId
       ? this.warehousesForUnit().find(item => item.almacenId === selection.warehouseId)
       : undefined;
+    if (selection?.warehouseId && !selectedWarehouse) {
+      this.toast.error('El almacén seleccionado no permite esta operación.');
+      return Promise.resolve({ saved: false, value: null });
+    }
     if (selectedWarehouse?.almacenId) {
       this.movementForm.controls.almacenId.setValue(selectedWarehouse.almacenId);
       this.currentWarehouse.set(selectedWarehouse);
@@ -466,73 +463,19 @@ export class AlmacenOperationFormComponent {
     this.syncConfigureProductRules();
   }
 
-  onConfigureSupportFile(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    this.selectSupportFile(input.files?.item(0) ?? null);
-    if (this.supportFileError()) input.value = '';
-  }
-
-  onSupportDragOver(event: DragEvent): void {
-    event.preventDefault();
-    if (this.canSelectSupportFile()) this.supportDragActive.set(true);
-  }
-
-  onSupportDragLeave(event: DragEvent): void {
-    event.preventDefault();
-    this.supportDragActive.set(false);
-  }
-
-  onSupportDrop(event: DragEvent): void {
-    event.preventDefault();
-    this.supportDragActive.set(false);
-    if (!this.canSelectSupportFile()) return;
-    this.selectSupportFile(event.dataTransfer?.files.item(0) ?? null);
+  onConfigureSupportFiles(files: File[]): void {
+    if (this.saving()) return;
+    this.configureSupportFile.set(files[0] ?? null);
+    this.supportFileError.set(null);
   }
 
   canSelectSupportFile(): boolean {
     return Number(this.configureForm.controls.stockInicial.value) > 0 && !this.saving();
   }
 
-  supportFileSize(bytes: number): string {
-    return bytes >= 1024 * 1024
-      ? `${(bytes / (1024 * 1024)).toFixed(2)} MB`
-      : `${Math.max(1, Math.ceil(bytes / 1024))} KB`;
-  }
-
-  clearConfigureSupportFile(input?: HTMLInputElement): void {
-    if (this.saving()) return;
-    this.configureSupportFile.set(null);
-    this.supportFileError.set(null);
-    if (input) input.value = '';
-  }
-
-  private selectSupportFile(file: File | null): void {
-    this.supportFileError.set(null);
-    this.configureSupportFile.set(null);
-    if (!file) return;
-    if (!this.canSelectSupportFile()) {
-      this.supportFileError.set('Ingresa primero un stock inicial mayor que cero.');
-      return;
-    }
-    const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
-    const allowed = new Set(['pdf', 'doc', 'docx', 'xls', 'xlsx', 'csv', 'txt', 'png', 'jpg', 'jpeg', 'webp']);
-    if (!allowed.has(ext)) {
-      this.supportFileError.set('Formato no admitido. Usa PDF, Office, CSV, TXT o una imagen JPG, PNG o WebP.');
-      return;
-    }
-    if (file.size <= 0 || file.size > this.maxSupportFileBytes) {
-      this.supportFileError.set('El archivo debe tener contenido y pesar como máximo 10 MB.');
-      return;
-    }
-    this.configureSupportFile.set(file);
-  }
-
   private resetSupportState(): void {
-    if (this.supportFileInput) this.supportFileInput.nativeElement.value = '';
     this.configureSupportFile.set(null);
     this.supportFileError.set(null);
-    this.supportDragActive.set(false);
-    this.supportPhase.set('idle');
   }
 
   close(): void {
@@ -679,7 +622,6 @@ export class AlmacenOperationFormComponent {
     }
 
     this.saving.set(true);
-    this.supportPhase.set(supportFile ? 'upload' : 'register');
     this.errorMessage.set(null);
 
     let uploadedFileId = 0;
@@ -689,7 +631,7 @@ export class AlmacenOperationFormComponent {
       ? this.documents.upload({
           uotId: Number(raw.uotId),
           file: supportFile,
-          category: 'DOCUMENTO_ALMACEN',
+          category: 'DOCUMENTO',
           description: 'Sustento del stock inicial del almacén',
         })
       : of(undefined);
@@ -698,7 +640,6 @@ export class AlmacenOperationFormComponent {
       .pipe(
         switchMap((uploaded) => {
           uploadedFileId = Number(uploaded?.archivoId ?? 0);
-          this.supportPhase.set('register');
 
           return this.api.configureWarehouseProduct(warehouse.almacenId!, {
             uotId: Number(raw.uotId),
@@ -721,7 +662,6 @@ export class AlmacenOperationFormComponent {
         }),
         finalize(() => {
           this.saving.set(false);
-          this.supportPhase.set('idle');
         }),
       )
       .subscribe({
@@ -761,8 +701,12 @@ export class AlmacenOperationFormComponent {
       return;
     }
 
-    const selectedWarehouse = this.warehouses().find(
-      (item) => item.almacenId === Number(raw.almacenId),
+    if (this.movementWarehouseLocked() && Number(raw.almacenId) !== this.currentWarehouse()?.almacenId) {
+      this.errorMessage.set('El movimiento debe corresponder al almacén seleccionado.');
+      return;
+    }
+    const selectedWarehouse = this.warehousesForUnit().find(
+      (item) => item.almacenId === Number(raw.almacenId) && item.estado !== false,
     );
     if (!selectedWarehouse || (movementNature === 'E'
       ? selectedWarehouse.permiteEntrada === false
@@ -802,7 +746,7 @@ export class AlmacenOperationFormComponent {
         naturaleza: movementNature === 'E'
           ? ResourceMovementRegisterRequestNaturalezaEnum.E
           : ResourceMovementRegisterRequestNaturalezaEnum.S,
-        documentoReferencia: normalizeOptionalText(raw.documentoReferencia),
+        documentoReferencia: files[0]?.name.slice(0, 120),
         observacion: normalizeOptionalText(raw.observacion),
         detalle: raw.detalle.map((line) => ({
           productoId: Number(line.productoId),

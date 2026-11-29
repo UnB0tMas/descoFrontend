@@ -1,1 +1,13 @@
 :host{display:block}.visit-location{display:grid;grid-template-columns:1fr 1fr auto;gap:.55rem;align-items:end}.visit-location>div{border:1px solid var(--desco-border);border-radius:.8rem;background:var(--desco-surface-soft);padding:.6rem}.visit-location span,.visit-location strong{display:block}.visit-location span{font-size:.6rem;color:var(--desco-text-muted)}.visit-location strong{margin-top:.12rem;font-size:.7rem;color:var(--desco-text)}@media(max-width:700px){.visit-location{grid-template-columns:1fr}}
+
+:host{min-width:0}
+.visitas-section-tabs{margin-top:1rem}
+.visitas-toolbar .admin-toolbar-field{flex:1 1 9rem;min-width:0}
+.visitas-toolbar .visitas-search{flex:2 1 14rem}
+.visitas-view-switch{margin-left:auto}
+.visitas-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));align-items:start;--desco-record-card-height:auto;gap:.85rem;padding:1rem;min-width:0}
+.visitas-cards>app-record-card{width:100%;max-width:none;min-width:0;align-self:start}
+.visitas-toolbar{display:flex;align-items:flex-end;flex-wrap:wrap;gap:.65rem}
+.visitas-toolbar .technical-loading-button,.visitas-view-switch{flex-shrink:0}
+@media(max-width:600px){.visitas-cards{grid-template-columns:minmax(0,1fr);padding:.75rem}}
+@media(max-width:720px){.visitas-toolbar .admin-toolbar-field{flex:none;width:100%}.visitas-view-switch{margin-left:0;align-self:flex-end}}

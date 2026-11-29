@@ -398,7 +398,6 @@
 }
 
 /* Distribución adaptativa compartida: aprovecha el ancho del expediente sin tarjetas gigantes. */
-.gp-page .gp-fixed-card-grid.desco-record-grid--adaptive,
 .gp-page .gp-record-cards.desco-record-grid--adaptive,
 .gp-incidencias .gp-record-cards.desco-record-grid--adaptive,
 .gp-incidencia-detalle .gp-record-cards.desco-record-grid--adaptive {
@@ -408,10 +407,17 @@
   gap: .85rem;
   padding-top: .65rem;
 }
+.gp-page .gp-fixed-card-grid.desco-record-grid--adaptive {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  align-items: start;
+  gap: .85rem;
+  padding-top: .65rem;
+}
 .gp-page .gp-fixed-card-grid.desco-record-grid--adaptive > app-institutional-record-card {
   flex: initial;
   width: 100%;
-  max-width: 360px;
+  max-width: none;
   min-width: 0;
 }
 .gp-overview-heading {margin: .35rem 0 .7rem;}
@@ -433,7 +439,6 @@
 @media(max-width:620px){
   .gp-overview-filters {grid-template-columns:minmax(0,1fr);}
   .gp-section-commands {justify-content:flex-start;margin-left:0;width:100%;}
-  .gp-page .gp-fixed-card-grid.desco-record-grid--adaptive,
   .gp-page .gp-record-cards.desco-record-grid--adaptive,
   .gp-incidencias .gp-record-cards.desco-record-grid--adaptive,
   .gp-incidencia-detalle .gp-record-cards.desco-record-grid--adaptive {
@@ -560,3 +565,61 @@
 .gp-reply-action{display:flex;justify-content:flex-end;margin-top:.55rem}
 .gp-reply-dialog app-button:focus-within{border-radius:var(--desco-radius-md)}
 @media(max-width:540px){.gp-reply-context{padding:.6rem .7rem}.gp-reply-files{grid-template-columns:repeat(auto-fill,minmax(min(100%,135px),1fr))}}
+
+/* Las fichas de los listados productivos crecen con su contenido, no con la rejilla. */
+.gp-page app-list-container,
+.gp-page .gp-fixed-card-grid {
+  --desco-record-card-height: auto;
+  --desco-institutional-card-align-self: start;
+}
+
+/* El padrón y sus parcelas ocupan el ancho disponible sin agrandar la última fila. */
+.gp-predios-page app-list-container {
+  --desco-list-card-display: grid;
+  --desco-list-card-min-width: 320px;
+}
+.gp-predios-page app-list-container app-institutional-record-card {
+  width: 100%;
+}
+
+/* Listado sanitario: cabecera compacta y controles en el ancho disponible. */
+.gp-incidencias--list {
+  gap: .75rem;
+  align-content: start;
+}
+.gp-incidencias--list .gp-incidencias-list-heading {
+  margin: 0;
+  align-items: center;
+}
+.gp-incidencias--list .gp-incidencias-list-heading > div {
+  min-width: 0;
+}
+.gp-incidencias--list .gp-incidencias-list-tools {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: .65rem;
+  padding: 0;
+  margin: 0;
+}
+.gp-incidencias--list .gp-incidencias-list-tools .admin-field {
+  flex: 1 1 16rem;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+}
+.gp-incidencias--list .gp-incidencias-list-tools .admin-input {
+  width: 100%;
+  min-width: 0;
+}
+.gp-incidencias--list .gp-incidencias-list-tools > :is(button, app-list-view-switch) {
+  flex: 0 0 auto;
+}
+.gp-incidencias--list .gp-incidencias-list-tools > app-list-view-switch {
+  margin-inline-start: auto;
+}
+@media (max-width: 680px) {
+  .gp-incidencias--list .gp-incidencias-list-tools .admin-field {
+    flex-basis: 100%;
+  }
+}

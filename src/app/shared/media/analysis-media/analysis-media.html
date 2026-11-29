@@ -1,0 +1,24 @@
+<div class="capture-grid" [class.capture-grid--single]="!active() || !hasResult()">
+  <figure [hidden]="!active()">
+    <video #video autoplay muted playsinline aria-label="Vista previa de cámara"></video>
+    <figcaption><span class="capture-live-dot" aria-hidden="true"></span> En vivo</figcaption>
+  </figure>
+  <figure [hidden]="!hasResult()">
+    <canvas #result aria-label="Última imagen evaluada"></canvas>
+    <figcaption>Última imagen evaluada</figcaption>
+  </figure>
+  @if (!active() && !hasResult()) {
+    <div class="capture-placeholder">
+      <div class="capture-empty-content">
+        <span class="capture-empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+            <path d="M8 5 9.5 3h5L16 5h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/>
+            <circle cx="12" cy="12.5" r="4"/>
+          </svg>
+        </span>
+        <strong>Vista previa</strong>
+        <p>Inicie la cámara o seleccione una fotografía.</p>
+      </div>
+    </div>
+  }
+</div>

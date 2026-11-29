@@ -16,7 +16,7 @@ export const gestionDocumentariaRoutes: Routes = [
   {path:'documentos/enviar',pathMatch:'full',redirectTo:'documentos/enviados'},
   {path:'documentos/mis-documentos',data:{breadcrumb:'Mis documentos'},
     loadComponent:()=>import('./adapter/in/ui/pages/mis-documentos').then(m=>m.MisDocumentosPage)},
-  {path:'documentos/salidas/nueva',redirectTo:'/gestion-tecnica/visitas?solicitar=1',pathMatch:'full'},
+  {path:'documentos/salidas/nueva',redirectTo:'/gestion-tecnica/salidas/mis-solicitudes?solicitar=1',pathMatch:'full'},
   {path:'documentos/:id/seguimiento',data:{breadcrumb:'Seguimiento'},
     loadComponent:()=>import('./adapter/in/ui/pages/seguimiento-documento').then(m=>m.SeguimientoDocumentoPage)},
   {path:'documentos/:id',data:{breadcrumb:'Documento'},

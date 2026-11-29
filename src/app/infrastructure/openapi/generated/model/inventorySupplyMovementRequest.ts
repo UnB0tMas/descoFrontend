@@ -13,6 +13,6 @@ export interface InventorySupplyMovementRequest {
     tipoMovimiento: string;
     cantidad: number;
     documentoReferencia?: string;
+    motivoSalida?: string;
     observacion?: string;
 }
-

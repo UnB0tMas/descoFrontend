@@ -1,8 +1,12 @@
+import { PaginatorComponent } from '../../../../../../../../shared/data-display/paginator/paginator';
+import { ModalShellComponent } from '../../../../../../../../shared/feedback/modal-shell/modal-shell';
+import { AppToggleComponent } from '../../../../../../../../shared/forms/app-toggle/app-toggle';
+import { AppButtonComponent } from '../../../../../../../../shared/actions/app-button/app-button';
 import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
-import { faArrowRightArrowLeft, faRotate, faSliders } from '@fortawesome/free-solid-svg-icons';
+import { faArrowRightArrowLeft, faRotate, faSliders, faArrowLeft, faFloppyDisk, faCartShopping, faBoxOpen, faWarehouse } from '@fortawesome/free-solid-svg-icons';
 import { forkJoin, finalize } from 'rxjs';
 
 import { PermissionService } from '../../../../../../../../core/access/permission.service';
@@ -16,11 +20,16 @@ import { ResourceWarehouseResponse } from '../../../../../../../../infrastructur
 
 @Component({
   selector: 'app-almacen-operations', standalone: true,
-  imports: [DecimalPipe, RouterLink, FaIconComponent, PageHeaderComponent],
+  imports: [AppToggleComponent, PaginatorComponent, ModalShellComponent, AppButtonComponent, DecimalPipe, RouterLink, FaIconComponent, PageHeaderComponent],
   templateUrl: './almacen-operations.html', styleUrl: './almacen-operations.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AlmacenOperationsPage implements OnInit {
+  @ViewChild('policyModal', { static: true }) private policyModal!: ModalShellComponent;
+  @ViewChild('transferModal', { static: true }) private transferModal!: ModalShellComponent;
+  readonly formError = signal<string | null>(null);
+  readonly modalUotId = signal<number | null>(null);
+  readonly editingPolicy = computed(() => this.policies().find(p => p.productoId === this.editingPolicyId()));
   private readonly resources = inject(ResourceApiService);
   private readonly operations = inject(LogisticsOperationsApiService);
   private readonly permission = inject(PermissionService);
@@ -29,7 +38,12 @@ export class AlmacenOperationsPage implements OnInit {
 
   readonly icon = faSliders;
   readonly refreshIcon = faRotate;
+  readonly backIcon = faArrowLeft;
   readonly transferIcon = faArrowRightArrowLeft;
+  readonly saveIcon = faFloppyDisk;
+  readonly saleIcon = faCartShopping;
+  readonly internalIcon = faBoxOpen;
+  readonly warehouseIcon = faWarehouse;
   readonly loading = signal(false);
   readonly working = signal(false);
   readonly errorMessage = signal<string | null>(null);
@@ -54,10 +68,17 @@ export class AlmacenOperationsPage implements OnInit {
   readonly internalEnabled = signal(true);
   readonly productSearch = signal('');
   private transferQuery = 0;
-  readonly visiblePolicies = computed(() => {
+  readonly page = signal(1);
+  readonly pageSize = signal(10);
+  readonly filteredPolicies = computed(() => {
     const search = this.productSearch().trim().toLocaleLowerCase();
     return this.policies().filter((p) => !search || (p.nombre + ' ' + p.codigo).toLowerCase().includes(search));
   });
+  readonly totalPages = computed(() => Math.ceil(this.filteredPolicies().length / this.pageSize()));
+  readonly visiblePolicies = computed(() => this.filteredPolicies().slice((this.page() - 1) * this.pageSize(), this.page() * this.pageSize()));
+  changeSearch(value: string): void { this.productSearch.set(value); this.page.set(1); }
+  changePage(value: number): void { this.page.set(Math.max(1, Math.min(value, Math.max(1, this.totalPages())))); }
+  changePageSize(value: number): void { this.pageSize.set(value); this.page.set(1); }
   canEdit(): boolean { return this.permission.has('ALMACENES_MOVIMIENTO'); }
   private uotId(): number | null {
     const selected = this.uot.selectedId();
@@ -81,6 +102,7 @@ export class AlmacenOperationsPage implements OnInit {
       next: ({ policies, warehouses }) => {
         if (uotId !== this.uotId()) return;
         this.policies.set(policies);
+        this.changePage(this.page());
         this.warehouses.set(warehouses.filter((w) => w.estado !== false));
         if (!warehouses.some((w) => Number(w.almacenId) === this.sourceId()
           && Number(w.uotPropietariaId) === uotId)) this.sourceId.set(0);
@@ -122,47 +144,73 @@ export class AlmacenOperationsPage implements OnInit {
       error: error => {
         if (query !== this.transferQuery) return;
         this.transferLoading.set(false);
-        this.errorMessage.set(mapOpenApiError(error).message);
+        this.formError.set(mapOpenApiError(error).message);
       },
     });
   }
+  openTransfer(): void {
+    if (!this.canEdit() || this.working() || this.loading() || !this.uotId()) return;
+    this.modalUotId.set(this.uotId());
+    this.formError.set(null);
+    this.sourceId.set(0); this.destinationId.set(0); this.observation.set('');
+    this.loadTransferProducts();
+    this.transferModal.open();
+  }
+  closeTransfer(): void {
+    ++this.transferQuery;
+    this.transferLoading.set(false);
+    this.formError.set(null);
+    this.modalUotId.set(null);
+  }
+  closePolicy(): void {
+    this.editingPolicyId.set(null);
+    this.formError.set(null);
+    this.modalUotId.set(null);
+  }
   editPolicy(policy: ProductUotPolicy): void {
-    if (!this.canEdit()) return;
+    if (!this.canEdit() || this.working() || this.loading() || !this.uotId()) return;
+    this.modalUotId.set(this.uotId());
+    this.formError.set(null);
     this.editingPolicyId.set(policy.productoId);
     this.saleEnabled.set(policy.permiteVenta);
     this.internalEnabled.set(policy.permiteUsoInterno);
+    this.policyModal.open();
   }
   savePolicy(): void {
     const uotId = this.uotId();
     const productId = this.editingPolicyId();
     if (!this.canEdit() || !uotId || !productId || this.working()) return;
+    if (uotId !== this.modalUotId()) { this.formError.set('La unidad cambió. Cierre y vuelva a abrir el formulario.'); return; }
     this.working.set(true);
     this.errorMessage.set(null);
+    this.formError.set(null);
     this.operations.setPolicy(uotId, productId, this.saleEnabled(), this.internalEnabled())
       .pipe(finalize(() => this.working.set(false))).subscribe({
         next: () => {
-          this.editingPolicyId.set(null);
+          this.policyModal.close(true);
           this.toast.success('Política de producto actualizada');
           this.load();
         },
-        error: (error) => this.errorMessage.set(mapOpenApiError(error).message),
+        error: (error) => this.formError.set(mapOpenApiError(error).message),
       });
   }
   transfer(): void {
     const source = this.warehouses().find((w) => Number(w.almacenId) === this.sourceId());
     const destination = this.warehouses().find((w) => Number(w.almacenId) === this.destinationId());
     const quantity = Number(this.quantity());
+    if (this.uotId() !== this.modalUotId()) { this.formError.set('La unidad cambió. Cierre y vuelva a abrir el formulario.'); return; }
     if (!this.canEdit() || this.working() || !source || !destination ||
       source.almacenId === destination.almacenId ||
       Number(source.uotPropietariaId) !== this.uotId() ||
       this.productId() <= 0 || !Number.isFinite(quantity) || quantity <= 0 ||
       Math.abs(quantity * 1000 - Math.round(quantity * 1000)) > 0.000001 ||
       this.transferLoading() || !this.selectedTransferProduct()?.apto || !this.validQuantity()) {
-      this.errorMessage.set('Seleccione origen, destino distinto, producto y cantidad disponible válidos.');
+      this.formError.set('Seleccione origen, destino distinto, producto y cantidad disponible válidos.');
       return;
     }
     this.working.set(true);
     this.errorMessage.set(null);
+    this.formError.set(null);
     this.operations.transfer({
       almacenOrigenId: this.sourceId(), almacenDestinoId: this.destinationId(),
       detalle: [{ productoId: this.productId(), cantidad: quantity }],
@@ -170,9 +218,10 @@ export class AlmacenOperationsPage implements OnInit {
     }).pipe(finalize(() => this.working.set(false))).subscribe({
       next: (id) => {
         this.toast.success(`Transferencia #${id} registrada`, 'Se actualizaron los Kardex de ambos almacenes.');
+        this.transferModal.close(true);
         this.productId.set(0); this.quantity.set(0); this.observation.set(''); this.load();
       },
-      error: (error) => { this.errorMessage.set(mapOpenApiError(error).message); this.loadTransferProducts(); },
+      error: (error) => this.formError.set(mapOpenApiError(error).message),
     });
   }
 }

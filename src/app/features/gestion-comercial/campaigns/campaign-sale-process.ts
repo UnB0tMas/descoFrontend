@@ -1,3 +1,4 @@
+import { receptionStatusLabel } from './campaign-sale-reception-status';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -31,6 +32,7 @@ export class CampaignSaleProcessPage implements OnInit {
   readonly scaleIcon = faScaleBalanced;
   readonly reloadIcon = faRotate;
   readonly detailIcon = faArrowRight;
+  readonly receptionLabel = receptionStatusLabel;
   readonly id = signal(0);
   readonly detail = signal<SaleProcessDetail | null>(null);
   readonly view = signal<View>('table');

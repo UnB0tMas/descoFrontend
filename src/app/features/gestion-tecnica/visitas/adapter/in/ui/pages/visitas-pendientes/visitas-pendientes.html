@@ -1,0 +1,46 @@
+<div class="desco-page">
+  <app-page-header title="Visitas técnicas" subtitle="Organiza y ejecuta las atenciones de tus salidas asignadas." eyebrow="Gestión técnica" [icon]="icon">
+    <div pageActions><button class="admin-secondary-button" type="button" [disabled]="loading()" (click)="load()"><fa-icon [icon]="refreshIcon"/> Actualizar</button></div>
+  </app-page-header>
+  <app-visitas-tabs area="visitas" active="pendientes" class="mt-4" />
+  <section class="admin-surface mt-4">
+    <div class="admin-toolbar field-toolbar">
+      <div class="admin-field field-search"><label for="field-search">Buscar salida asignada</label><input id="field-search" class="admin-input" [(ngModel)]="buscar" maxlength="120" (keyup.enter)="load(1)" placeholder="Nombre o código" /></div>
+      <button class="admin-secondary-button" type="button" [disabled]="loading()" (click)="load(1)">Buscar</button>
+      @if(!loading()&&!error()&&items().length){
+        <div class="admin-field field-assignment"><label for="field-salida">Salida asignada</label>
+          <select id="field-salida" class="admin-select" [ngModel]="selected()" (ngModelChange)="select($event)">
+            <option [ngValue]="0">Selecciona una salida</option>
+            @for(s of items();track s.salidaId){<option [ngValue]="s.salidaId">#{{s.codigo}} · {{s.nombre}} · {{s.estado==='APROBADA'?'Aprobada':'En campo'}}</option>}
+          </select>
+        </div>
+      }
+    </div>
+    @if(loading()) {<app-loading-state title="Consultando salidas" message="Buscando tus asignaciones." />}
+    @else if(error()) {<app-error-state [message]="error()||'No se pudo consultar.'" (retry)="load()" />}
+    @else if(!items().length) {<app-empty-state title="Sin salidas asignadas" message="No tienes salidas aprobadas o en ejecución para estos filtros." />}
+    @else {
+      <div class="field-content">
+        @if(detailLoading()){<app-loading-state title="Cargando destinos" message="Consultando atenciones." />}
+        @else if(detailError()){<app-error-state [message]="detailError()||'No se pudo consultar.'" (retry)="select(selected())" />}
+        @else if(detail();as d){
+          <div class="field-summary"><div class="field-summary-main"><span class="field-kicker">Salida #{{d.salidaId}}</span><strong>{{d.nombre}}</strong><p>{{d.fechaInicioPrevista|date:'dd/MM/yyyy HH:mm'}}</p></div><app-status-badge [label]="d.estado==='APROBADA'?'Aprobada':d.estado==='EN_EJECUCION'?'En campo':d.estado" [tone]="d.estado==='APROBADA'?'success':'info'" [dot]="true"/>
+            <a class="admin-secondary-button" [routerLink]="['/gestion-tecnica/visitas/ejecucion',d.salidaId]" [queryParams]="executionParams()">{{d.estado==='EN_EJECUCION'&&!abiertas()&&!pendientes().length?'Revisar y finalizar salida':'Trabajo en campo'}}</a>
+          </div>
+          <div class="field-progress"><span>{{atendidos()}} de {{d.destinos.length}} destinos atendidos</span><progress [value]="atendidos()" [max]="d.destinos.length||1" aria-label="Avance de atenciones"></progress><span>{{abiertas()}} visitas abiertas</span></div>
+          <div class="field-heading"><h2>Destinos por atender</h2><span class="field-kicker">{{pendientes().length}} pendientes o en atención</span></div>
+          @if(!pendientes().length){<app-empty-state title="Sin destinos pendientes" message="Revisa las atenciones y finaliza la salida desde Trabajo en campo." />}
+          @else {<div class="desco-record-grid field-cards">
+            @for(x of pendientes();track x.destinoId;let i=$index){<app-record-card layout="catalog" density="compact">
+              <header class="catalog-header--stacked"><div class="catalog-context"><small>Destino {{i+1}}</small></div><app-status-badge [label]="destinoEstado(x.destinoId)" [tone]="destinoEstado(x.destinoId)==='En atención'?'info':'neutral'"/><div class="catalog-title"><h3>{{nombrePredio(x.predioId,x.referencia)}}</h3></div></header>
+              <dl><div class="catalog-wide"><dt>Actividad prevista</dt><dd>{{x.actividadPrevista||'Sin actividad indicada'}}</dd></div></dl>
+              <footer>@if(visitaActiva(x.destinoId);as visita){<a class="admin-primary-button field-attention" [routerLink]="['/gestion-tecnica/visitas',visita.visitaId]" [queryParams]="visitaParams()">Continuar atención</a>}@else{<a class="admin-secondary-button field-attention" [routerLink]="['/gestion-tecnica/visitas/ejecucion',d.salidaId]" [queryParams]="executionParams(x.destinoId)">Abrir atención</a>}</footer>
+            </app-record-card>}
+          </div>}
+        }
+        @else {<app-empty-state title="Selecciona una salida" message="Verás los destinos y las atenciones pendientes." />}
+      </div>
+      <app-paginator [page]="page()" [size]="size()" [totalRecords]="total()" [totalPages]="totalPages()" (pageChange)="load($event)" (sizeChange)="load(1,$event)" />
+    }
+  </section>
+</div>

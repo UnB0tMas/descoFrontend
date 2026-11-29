@@ -349,6 +349,8 @@ export * from './e2InspeccionRequest';
 export * from './e2OpcionResponse';
 export * from './e2OperacionResponse';
 export * from './e2RetornoRequest';
+export * from './e2InicioRequest';
+export * from './e2RecepcionRequest';
 export * from './e2SalidaDetalleResponse';
 export * from './e2SalidaResumenResponse';
 export * from './e2SalidasResponse';

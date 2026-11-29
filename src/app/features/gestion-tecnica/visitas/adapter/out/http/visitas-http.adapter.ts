@@ -87,7 +87,7 @@ export class VisitasHttpAdapter implements VisitasGateway {
     const visitFinishRequest: VisitFinishRequest = {
       fechaHoraFin,
       resumen,
-      recomendaciones,
+      recomendaciones: recomendaciones.trim() || undefined,
     };
 
     return this.api

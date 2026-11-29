@@ -1,77 +1,30 @@
 <div class="desco-page">
-  <app-page-header title="Programación de productos" eyebrow="Recursos"
-    subtitle="Reservas técnicas por UOT con aprobación, entrega, devolución y consumo." [icon]="icon">
-    <div pageActions class="flex flex-wrap gap-2">
-      <a class="admin-secondary-button" routerLink="/recursos/almacenes">Volver a almacenes</a>
-      <button type="button" class="admin-secondary-button" [disabled]="loading()" (click)="load()">
-        <fa-icon [icon]="refreshIcon" /> Actualizar
-      </button>
+  <app-page-header title="Solicitudes de productos" eyebrow="Recursos"
+    subtitle="Productos para actividades institucionales y consumo interno." [icon]="icon">
+    <div pageActions class="resource-header-actions">
+      <a class="admin-secondary-button" routerLink="/recursos/almacenes" title="Volver a almacenes"><fa-icon [icon]="backIcon" /> Volver</a>
+      @if (canCreate()) { <app-button label="Nueva solicitud" [icon]="addIcon" tone="primary" [disabled]="saving() || loading() || uot.isGeneral()" (pressed)="openCreate()" /> }
+      <app-button label="Actualizar" [icon]="refreshIcon" [disabled]="loading()" (pressed)="load()" />
     </div>
   </app-page-header>
   @if (errorMessage()) { <div class="admin-inline-error" role="alert">{{ errorMessage() }}</div> }
-  @if (canCreate()) {
-    <section class="admin-surface product-program-panel">
-      <header><h2>Solicitar suministro para un técnico</h2>
-        <p>Al aprobarse, la cantidad se reserva; al entregarse, se registra una salida de Kardex sin venta POS.</p></header>
-      <div class="product-program-grid">
-        <label class="admin-field"><span>Almacén</span>
-          <select class="admin-select" [value]="warehouseId()" (change)="warehouseId.set(+$any($event.target).value);productId.set(0)">
-            <option value="0">Seleccionar almacén</option>
-            @for (w of warehouses(); track w.almacenId) { <option [value]="w.almacenId">{{ w.nombre }}</option> }
-          </select></label>
-        <label class="admin-field"><span>Producto habilitado para uso interno</span>
-          <select class="admin-select" [value]="productId()" (change)="productId.set(+$any($event.target).value)">
-            <option value="0">Seleccionar producto</option>
-            @for (p of warehouseProducts(); track p.productoId) { <option [value]="p.productoId">{{ p.nombre }}</option> }
-          </select></label>
-        <label class="admin-field"><span>Empleado receptor</span>
-          @if (employees().length > 0) {
-            <select class="admin-select" [value]="employeeId()" (change)="employeeId.set(+$any($event.target).value)">
-              <option value="0">Seleccionar empleado</option>
-              @for (e of employees(); track e.id) { <option [value]="e.id">{{ e.name }}</option> }
-            </select>
-          } @else {
-            <input class="admin-input" type="number" min="1" [value]="employeeId() || ''"
-              placeholder="ID del empleado autorizado" (input)="employeeId.set(+$any($event.target).value)" />
-          }
-        </label>
-        <label class="admin-field"><span>Cantidad</span>
-          <input class="admin-input" type="number" min="0.001" step="0.001" [value]="amount()"
-            (input)="amount.set(+$any($event.target).value)" /></label>
-        <label class="admin-field"><span>Actividad</span>
-          <input class="admin-input" maxlength="250" [value]="activity()" (input)="activity.set($any($event.target).value)" /></label>
-        <label class="admin-field"><span>Lugar</span>
-          <input class="admin-input" maxlength="300" [value]="place()" (input)="place.set($any($event.target).value)" /></label>
-        <label class="admin-field"><span>Fecha y hora de inicio</span>
-          <input class="admin-input" type="datetime-local" [value]="start()" (change)="start.set($any($event.target).value)" /></label>
-        <label class="admin-field"><span>Fecha y hora de fin (opcional)</span>
-          <input class="admin-input" type="datetime-local" [value]="end()" (change)="end.set($any($event.target).value)" /></label>
-        <label class="admin-field"><span>ID del archivo de autorización (opcional)</span>
-          <input class="admin-input" type="number" min="1" [value]="authorizationFileId() || ''"
-            (input)="authorizationFileId.set(+$any($event.target).value)" /></label>
-        <label class="admin-field"><span>Observación</span>
-          <input class="admin-input" maxlength="500" [value]="observation()" (input)="observation.set($any($event.target).value)" /></label>
-      </div>
-      <button type="button" class="admin-primary-button" [disabled]="saving()" (click)="create()">Registrar solicitud</button>
-    </section>
-  }
-  <section class="admin-surface product-program-panel product-program-list">
-    <header class="product-program-list-heading">
+  <section class="admin-surface resource-section-stack product-program-panel product-program-list">
+    <header class="resource-section-heading">
       <div>
-        <h2>Solicitudes de productos</h2>
-        <p>{{ uot.label() }} · Gestión de suministros para uso técnico.</p>
+        <h2><fa-icon class="mr-2" [icon]="icon" />Solicitudes de productos</h2>
+        <p>{{ uot.label() }} · Aprobación, entrega y regularización de productos de almacén.</p>
       </div>
-      <span class="admin-count-badge">{{ filteredPrograms().length }} solicitudes</span>
+      <span class="admin-count-badge">{{ filteredPrograms().length }} productos solicitados</span>
     </header>
-    <div class="admin-toolbar product-program-toolbar">
-      <div class="admin-field admin-toolbar-field product-program-search">
-        <label for="technicalProgramSearch">Buscar</label>
+    <div class="resource-filter-bar product-program-toolbar">
+      <label class="resource-filter-field resource-filter-field--search" for="technicalProgramSearch">
+        <span>Buscar</span>
         <input id="technicalProgramSearch" class="admin-input" type="search"
-          placeholder="Código, producto, actividad o lugar" [value]="search()"
+          placeholder="Solicitud, producto, actividad o receptor" [value]="search()"
           (input)="changeSearch($any($event.target).value)" />
-      </div>
-      <div class="admin-field admin-toolbar-field product-program-state">
-        <label for="technicalProgramState">Estado</label>
+      </label>
+      <label class="resource-filter-field resource-filter-field--grow" for="technicalProgramState">
+        <span>Estado</span>
         <select id="technicalProgramState" class="admin-select" [value]="estado()"
           (change)="changeStatus($any($event.target).value)">
           <option value="">Todos los estados</option>
@@ -79,17 +32,24 @@
             <option [value]="st">{{ st }}</option>
           }
         </select>
-      </div>
+      </label>
+      <label class="resource-filter-field resource-filter-field--grow">
+        <span>Tipo de actividad</span>
+        <select class="admin-select" [value]="typeFilter()" (change)="changeTypeFilter($any($event.target).value)">
+          <option value="">Todos</option><option value="LEGACY">Sin clasificar</option>
+          @for (type of types; track type.value) { <option [value]="type.value">{{ type.label }}</option> }
+        </select>
+      </label>
     </div>
     @if (loading() && programs().length > 0) {
       <p class="product-program-loading" role="status" aria-live="polite">Actualizando solicitudes...</p>
     }
-    <div class="admin-table-wrap product-program-table-wrap">
-      <table class="admin-table product-program-table">
+    <div class="admin-table-wrap resource-table-scroll product-program-table-wrap" tabindex="0" role="region" aria-label="Solicitudes de productos">
+      <table class="admin-table resource-table--fill product-program-table">
         <thead>
           <tr>
-            <th>ID</th><th>Producto</th><th>Actividad</th>
-            <th class="text-right">Programada</th><th class="text-right">Entregada</th>
+            <th>Solicitud</th><th>Producto</th><th>Actividad / receptor</th>
+            <th class="text-right">Solicitada</th><th class="text-right">Aprobada</th><th class="text-right">Entregada</th>
             <th class="text-right">Por regularizar</th><th>Estado</th>
             <th class="text-right">Acciones</th>
           </tr>
@@ -97,10 +57,11 @@
         <tbody>
           @for (item of visiblePrograms(); track item.programacionId) {
             <tr>
-              <td><span class="product-program-id">#{{ item.programacionId }}</span></td>
+              <td><span class="product-program-id">#{{ item.solicitudId ?? item.programacionId }}</span></td>
               <td><strong class="product-program-product">{{ item.productoNombre }}</strong></td>
-              <td><span class="product-program-activity" [title]="item.actividad">{{ item.actividad || '—' }}</span></td>
+              <td><span class="product-program-activity" [title]="item.actividad">{{ item.actividad || '—' }}</span><small class="admin-muted">{{ typeName(item.tipoActividad) }} · {{ item.receptor || '—' }}</small></td>
               <td class="text-right">{{ item.cantidadProgramada | number:'1.0-3' }}</td>
+              <td class="text-right">{{ (['APROBADA','ENTREGADA','FINALIZADA'].includes(item.estadoProceso) ? item.cantidadProgramada : 0) | number:'1.0-3' }}</td>
               <td class="text-right">{{ item.cantidadEntregada | number:'1.0-3' }}</td>
               <td class="text-right">{{ item.cantidadPendiente | number:'1.0-3' }}</td>
               <td><span class="admin-status"
@@ -111,12 +72,12 @@
                 {{ item.estadoProceso }}
               </span></td>
               <td><div class="admin-row-actions">
-                <button class="admin-secondary-button admin-secondary-button--small" type="button"
-                  [disabled]="loading()" (click)="selectProgram(item)">Gestionar</button>
+                <app-button label="Gestionar solicitud" [icon]="viewIcon" [iconOnly]="true" size="small"
+                  [disabled]="loading()" (pressed)="selectProgram(item)" />
               </div></td>
             </tr>
           } @empty {
-            <tr><td class="admin-table-empty" colspan="8">
+            <tr><td class="admin-table-empty" colspan="9">
               {{ loading() ? 'Cargando solicitudes...' : 'No hay solicitudes para los filtros seleccionados.' }}
             </td></tr>
           }
@@ -126,32 +87,152 @@
     <app-paginator [page]="page()" [size]="pageSize()"
       [totalRecords]="filteredPrograms().length" [totalPages]="totalPages()"
       (pageChange)="changePage($event)" (sizeChange)="changePageSize($event)" />
+  </section>
+  <app-modal-shell #createModal title="Registrar solicitud" description="Pendiente de aprobación antes de la entrega." eyebrow="Almacenes" [icon]="icon" size="wide" [busy]="saving()" (closed)="closeForm()">
+      <div class="resource-section-fields">
+        <div class="resource-form-section"><fa-icon class="mr-2" [icon]="icon" />Datos generales</div>
+        <label class="admin-field"><span class="admin-field-label">Almacén</span>
+          <select class="admin-select" [disabled]="saving()" [value]="warehouseId()" (change)="changeWarehouse(+$any($event.target).value)">
+            <option value="0">Seleccionar almacén</option>
+            @for (w of requestWarehouses(); track w.almacenId) { <option [value]="w.almacenId">{{ w.nombre }}</option> }
+          </select></label>
+        <label class="admin-field"><span class="admin-field-label">Empleado receptor</span>
+          <select class="admin-select" [disabled]="saving() || !employees().length" [value]="employeeId()" (change)="employeeId.set(+$any($event.target).value)">
+            <option value="0">{{ employees().length ? 'Seleccionar empleado' : 'No hay receptores disponibles' }}</option>
+            @for (e of employees(); track e.id) { <option [value]="e.id">{{ e.name }}</option> }
+          </select>
+        </label>
+        <div class="resource-form-section"><fa-icon class="mr-2" [icon]="activityIcon" />Actividad programada</div>
+        <label class="admin-field admin-field-span-2"><span class="admin-field-label">Tipo de actividad</span>
+          <select class="admin-select" [disabled]="saving()" [value]="activityType()" (change)="activityType.set($any($event.target).value)">
+            <option value="">Seleccionar</option>
+            @for (type of types; track type.value) { <option [value]="type.value">{{ type.label }}</option> }
+          </select>
+        </label>
+        <label class="admin-field"><span class="admin-field-label">Actividad</span>
+          <input class="admin-input" [disabled]="saving()" maxlength="250" [value]="activity()" (input)="activity.set($any($event.target).value)" /></label>
+        <label class="admin-field"><span class="admin-field-label">Lugar</span>
+          <input class="admin-input" [disabled]="saving()" maxlength="300" [value]="place()" (input)="place.set($any($event.target).value)" /></label>
+        <label class="admin-field"><span class="admin-field-label">Fecha y hora de inicio</span>
+          <input class="admin-input" [disabled]="saving()" type="datetime-local" [value]="start()" (change)="start.set($any($event.target).value)" /></label>
+        <label class="admin-field"><span class="admin-field-label">Fecha y hora de fin <span class="resource-form-optional">(opcional)</span></span>
+          <input class="admin-input" [disabled]="saving()" type="datetime-local" [value]="end()" (change)="end.set($any($event.target).value)" /></label>
+        <div class="resource-form-section"><fa-icon class="mr-2" [icon]="productsIcon" />Productos solicitados</div>
+        <label class="admin-field admin-field-span-2"><span class="admin-field-label">Buscar producto</span>
+          <input class="admin-input" type="search" placeholder="Nombre o código" [disabled]="saving() || !warehouseId()" [value]="productSearch()" (input)="productSearch.set($any($event.target).value);productId.set(0)" />
+        </label>
+        <label class="admin-field"><span class="admin-field-label">Producto</span>
+          <select class="admin-select" [disabled]="saving() || !warehouseId()" [value]="productId()" (change)="productId.set(+$any($event.target).value)">
+            <option value="0">Seleccionar producto</option>
+            @for (p of productOptions(); track p.productoId) { <option [value]="p.productoId">{{ p.nombre }} · {{ stockAvailable(p.productoId) | number:'1.0-3' }} disp.</option> }
+          </select>
+        </label>
+        <label class="admin-field"><span class="admin-field-label">Cantidad</span>
+          <input class="admin-input" [disabled]="saving()" type="number" min="0.001" step="0.001" [value]="amount()" (input)="amount.set(+$any($event.target).value)" />
+        </label>
+        <div class="admin-field-span-2 admin-row-actions">
+          <app-button label="Añadir producto" [icon]="addIcon" [disabled]="saving() || !productId() || lines().length >= 50" (pressed)="addLine()" />
+        </div>
+        @if (lines().length) {
+          <div class="admin-field-span-2 admin-table-wrap resource-table-scroll">
+            <table class="admin-table resource-table--fill"><thead><tr><th>Producto</th><th class="text-right">Cantidad</th><th class="text-right">Acciones</th></tr></thead>
+              <tbody>@for (line of lines(); track line.productoId) {
+                <tr><td>{{ productName(line.productoId) }}</td><td class="text-right">{{ line.cantidad | number:'1.0-3' }}</td>
+                  <td><div class="admin-row-actions"><app-button label="Quitar producto" [icon]="removeIcon" [iconOnly]="true" [disabled]="saving()" (pressed)="removeLine(line.productoId)" /></div></td></tr>
+              }</tbody>
+            </table>
+          </div>
+        }
+        <div class="resource-form-section"><fa-icon class="mr-2" [icon]="documentIcon" />Información adicional</div>
+        @if (canAttach()) {
+          <div class="admin-field admin-field-span-2">
+            <label>Documento de autorización <span class="resource-form-optional">(opcional)</span></label>
+            <app-e3-file-dropzone title="Adjuntar documento" [files]="authorizationFiles()"
+              [multiple]="false" [maxFiles]="1" [maxSizeMb]="10"
+              accept="image/jpeg,image/png,image/webp,application/pdf,.doc,.docx"
+              fileTypesHint="JPG, PNG, WEBP, PDF o Word" [disabled]="saving()" [uploading]="saving()"
+              (filesChange)="onAuthorizationFiles($event)" (invalid)="authorizationError.set($event)" />
+            @if (authorizationError(); as error) { <div class="admin-inline-error" role="alert">{{ error }}</div> }
+          </div>
+        }
+        <label class="admin-field admin-field-span-2"><span class="admin-field-label">Observación <span class="resource-form-optional">(opcional)</span></span>
+          <textarea class="admin-textarea" rows="2" [disabled]="saving()" maxlength="500" [value]="observation()" (input)="observation.set($any($event.target).value)"></textarea></label>
+      </div>
+    @if (formError()) { <div class="admin-inline-error" role="alert">{{ formError() }}</div> }
+    <div modalActions class="admin-row-actions">
+      <app-button label="Cancelar" [disabled]="saving()" (pressed)="createModal.requestClose()" />
+      <app-button label="Registrar solicitud" [icon]="saveIcon" tone="primary" [disabled]="saving() || !lines().length" (pressed)="create()" />
+    </div>
+  </app-modal-shell>
+  <app-modal-shell #operationModal title="Detalle de solicitud" eyebrow="Almacenes" [icon]="viewIcon" size="wide" [busy]="saving()" (closed)="closeForm()">
     @if (selected(); as item) {
-      <div class="product-program-selected">
-        <header><h3>Solicitud #{{ item.programacionId }} · {{ item.estadoProceso }}</h3>
-          <p>{{ item.actividad }} · {{ item.lugar }} · {{ item.fechaInicio | resourceDate:'dd/MM/yyyy HH:mm'}}</p></header>
-        <p>Producto: {{ item.productoNombre }}. Cantidad reservada / programada: {{ item.cantidadProgramada | number:'1.0-3' }}.</p>
-        @if (availableActions(item).length > 0) {
-          <div class="product-program-grid">
-            <label class="admin-field"><span>Operación</span>
-              <select class="admin-select" [value]="operation()" (change)="operation.set($any($event.target).value)">
+      <div class="resource-form-summary"><strong>Solicitud #{{ item.solicitudId ?? item.programacionId }} · {{ item.productoNombre }}</strong><span>{{ item.estadoProceso }} · {{ typeName(item.tipoActividad) }} · {{ item.actividad }}</span></div>
+      <div class="resource-section-fields mt-3">
+        <div class="admin-field"><span>Solicitante</span><strong>{{ item.solicitante || '—' }}</strong></div>
+        <div class="admin-field"><span>Receptor</span><strong>{{ item.receptor || '—' }}</strong></div>
+        <div class="admin-field"><span>Aprobador</span><strong>{{ item.aprobador || '—' }}</strong></div>
+        <div class="admin-field"><span>Fecha de solicitud</span><strong>{{ item.fechaSolicitud ? (item.fechaSolicitud | resourceDate:'dd/MM/yyyy HH:mm') : '—' }}</strong></div>
+        <div class="admin-field"><span>Almacén</span><strong>{{ warehouseName(item.almacenId) }}</strong></div>
+        <div class="admin-field"><span>Lugar</span><strong>{{ item.lugar }}</strong></div>
+        <div class="admin-field"><span>Fecha de inicio</span><strong>{{ item.fechaInicio | resourceDate:'dd/MM/yyyy HH:mm' }}</strong></div>
+        <div class="admin-field"><span>Fecha de fin</span><strong>{{ item.fechaFin ? (item.fechaFin | resourceDate:'dd/MM/yyyy HH:mm') : '—' }}</strong></div>
+        <div class="admin-field"><span>Programada</span><strong>{{ item.cantidadProgramada | number:'1.0-3' }}</strong></div>
+        <div class="admin-field"><span>Entregada</span><strong>{{ item.cantidadEntregada | number:'1.0-3' }}</strong></div>
+        <div class="admin-field"><span>Por regularizar</span><strong>{{ item.cantidadPendiente | number:'1.0-3' }}</strong></div>
+        <div class="admin-field"><span>Consumida / devuelta</span><strong>{{ item.cantidadConsumida | number:'1.0-3' }} / {{ item.cantidadDevuelta | number:'1.0-3' }}</strong></div>
+        @if (item.observacion) { <div class="admin-field admin-field-span-2"><span>Observación</span><strong>{{ item.observacion }}</strong></div> }
+      </div>
+      @if (groupProducts(item).length > 1) {
+        <div class="resource-section-fields mt-3">
+          <div class="resource-form-section"><fa-icon class="mr-2" [icon]="productsIcon" />Productos de la solicitud</div>
+          @for (line of groupProducts(item); track line.programacionId) {
+            <div class="resource-form-summary"><strong>{{ line.productoNombre }}</strong><span>{{ line.cantidadProgramada | number:'1.0-3' }} · {{ line.estadoProceso }}</span></div>
+          }
+        </div>
+      }
+      @if (canViewHistory()) {
+        <div class="resource-section-fields mt-3">
+          <div class="resource-form-section"><fa-icon class="mr-2" [icon]="historyIcon" />Historial del producto</div>
+          @if (historyLoading()) { <p>Consultando historial...</p> }
+          @else if (historyError()) { <p role="alert">{{ historyError() }}</p> }
+          @else {
+            <div class="admin-field-span-2 admin-table-wrap resource-table-scroll">
+              <table class="admin-table resource-table--fill"><thead><tr><th>Fecha</th><th>Operación</th><th>Cantidad</th><th>Usuario</th><th>Observación</th></tr></thead>
+                <tbody>@for (event of events(); track event.eventoId) {
+                  <tr><td>{{ event.fechaHora | resourceDate:'dd/MM/yyyy HH:mm' }}</td><td>{{ event.tipoEvento }}</td><td>{{ event.cantidad == null ? '—' : (event.cantidad | number:'1.0-3') }}</td><td>{{ event.usuario || '—' }}</td><td>{{ event.observacion || '—' }}</td></tr>
+                } @empty { <tr><td colspan="5" class="admin-table-empty">Sin movimientos registrados.</td></tr> }</tbody>
+              </table>
+            </div>
+          }
+        </div>
+      }
+      @if (availableActions(item).length > 0) {
+        <div class="resource-section-fields mt-3">
+            <div class="resource-form-section"><fa-icon class="mr-2" [icon]="operationIcon" />Gestionar producto</div>
+            <label class="admin-field"><span class="admin-field-label">Operación</span>
+              <select class="admin-select" [disabled]="saving()" [value]="operation()" (change)="changeOperation($any($event.target).value, item)">
                 <option value="">Seleccionar</option>
                 @for (action of availableActions(item); track action) { <option [value]="action">{{ action }}</option> }
               </select></label>
             @if (['ENTREGAR','DEVOLVER','CONSUMIR'].includes(operation())) {
-              <label class="admin-field"><span>Cantidad</span>
-                <input class="admin-input" type="number" min="0.001" step="0.001" [value]="operationQuantity()"
+              <label class="admin-field"><span class="admin-field-label">Cantidad</span>
+                <input class="admin-input" [disabled]="saving() || operation() === 'ENTREGAR'" type="number" min="0.001" step="0.001" [max]="operation() === 'ENTREGAR' ? item.cantidadProgramada : item.cantidadPendiente" [value]="operationQuantity()"
                   (input)="operationQuantity.set(+$any($event.target).value)" /></label>
             }
-            <label class="admin-field"><span>Motivo / observación</span>
-              <input class="admin-input" maxlength="300" [value]="operationNote()"
-                (input)="operationNote.set($any($event.target).value)" /></label>
+            <label class="admin-field admin-field-span-2"><span>{{ ['RECHAZAR','CANCELAR'].includes(operation()) ? 'Motivo (obligatorio)' : 'Observación (opcional)' }}</span>
+              <textarea class="admin-textarea" rows="2" [disabled]="saving()" maxlength="300" [value]="operationNote()"
+                (input)="operationNote.set($any($event.target).value)"></textarea></label>
           </div>
-          <button type="button" class="admin-primary-button" [disabled]="saving() || !operation()" (click)="applyOperation()">
-            Confirmar operación</button>
-        } @else { <p>La solicitud no admite otras operaciones desde su estado actual.</p> }
-        <button type="button" class="admin-secondary-button" (click)="selected.set(null)">Cerrar detalle</button>
-      </div>
+      }
     }
-  </section>
+    @if (formError()) { <div class="admin-inline-error" role="alert">{{ formError() }}</div> }
+    <div modalActions class="admin-row-actions">
+      <app-button label="Cerrar" [disabled]="saving()" (pressed)="operationModal.requestClose()" />
+      @if (selected(); as item) {
+        @if (availableActions(item).length > 0) {
+          <app-button label="Confirmar operación" [icon]="confirmIcon" tone="primary" [disabled]="saving() || !operation()" (pressed)="applyOperation()" />
+        }
+      }
+    </div>
+  </app-modal-shell>
 </div>

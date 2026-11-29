@@ -13,6 +13,7 @@ import {
 import { Router } from '@angular/router';
 import { UotContextStore } from '../../../features/uot/state/uot-context.store';
 import { PermissionService } from '../../../core/access/permission.service';
+import { NotificationCenterStore } from '../../../core/notifications/notification-center.store';
 import { GestionDocumentariaUnreadStore } from '../../../features/gestion-documentaria/gestion-documentaria-unread.store';
 import { GestionDocumentariaRealtime } from '../../../features/gestion-documentaria/gestion-documentaria-realtime.service';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
@@ -54,15 +55,17 @@ export class SidebarComponent implements OnDestroy {
   private readonly uot = inject(UotContextStore);
   private readonly permissions = inject(PermissionService);
   readonly unread = inject(GestionDocumentariaUnreadStore);
+  readonly notifications = inject(NotificationCenterStore);
 
   private readonly stopRealtime = this.realtime.watch(() => {
     const id = this.uot.selectedId();
-    if (id) this.unread.refrescar(id);
+    if (id && this.uot.isSpecific() && this.notifications.scope()) this.unread.refrescar(id);
   });
   constructor() {
     effect(() => {
       const id = this.uot.selectedId();
-      if (id) this.unread.refrescar(id);
+      this.access.user();
+      if (id && this.uot.isSpecific() && this.notifications.scope()) this.unread.refrescar(id);
       else this.unread.limpiar();
     });
   }

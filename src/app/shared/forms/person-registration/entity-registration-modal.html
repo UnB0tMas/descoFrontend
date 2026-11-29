@@ -11,21 +11,26 @@
       <form id="entity-registration-form" class="entity-registration-form" [formGroup]="form" (ngSubmit)="save()">
         <div class="entity-registration-document-row">
           <label class="admin-field"><span>Tipo de documento</span>
-            <select class="admin-select" formControlName="tipoDocumento" [attr.aria-readonly]="documentLocked()" [attr.disabled]="documentLocked() || saving() ? '' : null" (change)="documentTypeChanged()">
+            <select class="admin-select" [formControl]="lookupForm.controls.tipoDocumento" [attr.disabled]="fixedIdentity() || busy() || saving() ? '' : null" (change)="documentTypeChanged()">
               @for (type of documents(); track type.value) { <option [value]="type.value">{{type.label}}</option> }
             </select>
           </label>
           <label class="admin-field"><span>Número de documento</span>
-            <input class="admin-input" type="text" formControlName="numeroDocumento" [attr.maxlength]="maxDoc()" [attr.inputmode]="inputMode()" [readOnly]="documentLocked() || saving()" (input)="documentChanged()" autocomplete="off" />
+            <input class="admin-input" type="text" [formControl]="lookupForm.controls.numeroDocumento" [attr.maxlength]="maxDoc()" [attr.inputmode]="inputMode()" [readOnly]="fixedIdentity() || busy() || saving()" (input)="documentChanged()" (keydown.enter)="searchFromKeyboard($event)" autocomplete="off" />
           </label>
           <button type="button" class="admin-secondary-button entity-registration-search-button" [disabled]="!canSearch()"
-            [attr.aria-label]="busy() ? 'Buscando persona' : 'Buscar persona'"
+            [attr.aria-label]="busy() ? 'Buscando documento' : 'Buscar documento'"
             [attr.title]="busy() ? 'Buscando...' : 'Buscar'" (click)="search()">
             <fa-icon [icon]="busy() ? iconSearching : iconSearch" [class.fa-spin]="busy()" aria-hidden="true" />
           </button>
         </div>
-        @if (form.controls.numeroDocumento.invalid && form.controls.numeroDocumento.touched) {
+        @if (lookupForm.controls.numeroDocumento.invalid && lookupForm.controls.numeroDocumento.touched) {
           <small class="entity-registration-error">Ingrese un documento válido.</small>
+        }
+        @if (pendingDocument()) {
+          <p class="entity-registration-message" role="status">
+            Registro actual: {{ form.controls.tipoDocumento.value }} {{ form.controls.numeroDocumento.value }}. Busque para cambiarlo.
+          </p>
         }
         @if (warning()) { <p class="entity-registration-message" role="alert">{{ warning() }}</p> }
 
@@ -80,7 +85,7 @@
           <div [formGroup]="extraForm" class="entity-registration-grid">
             @for (field of config()?.extras ?? []; track field.key) {
               <label class="admin-field"><span>{{ field.label }}</span>
-                <input class="admin-input" [type]="field.type" [formControlName]="field.key" [attr.max]="field.max || null" />
+                <input class="admin-input" [type]="field.type" [formControlName]="field.key" [attr.max]="field.max || null" [readOnly]="busy() || saving()" />
               </label>
             }
           </div>

@@ -111,13 +111,21 @@
                     @if (!destinos().length) {
                       <p class="e2-request-empty">Añade tu primer predio para continuar.</p>
                     } @else {
+                      <div class="e2-request-selection-heading">
+                        <strong>Predios incluidos</strong><span>{{destinos().length}}</span>
+                      </div>
                       <ol class="e2-request-list" aria-label="Predios incluidos">
                         @for (destino of destinos(); track $index) {
-                          <li><div><strong>{{nombrePredio(destino.predioId)}}</strong>
-                            <small>{{destino.actividadPrevista}}</small></div>
-                            <button class="admin-secondary-button e2-request-remove" type="button"
-                              [attr.aria-label]="'Quitar '+nombrePredio(destino.predioId)"
-                              (click)="eliminarDestino($index)" [disabled]="saving()">Quitar</button></li>
+                          <li>
+                            <span class="e2-request-item-marker" aria-hidden="true">{{$index + 1}}</span>
+                            <div class="e2-request-item-copy">
+                              <strong>{{nombrePredio(destino.predioId)}}</strong>
+                              <small><span>Actividad prevista:</span> {{destino.actividadPrevista}}</small>
+                            </div>
+                            <app-button class="e2-request-remove" size="small" tone="danger-ghost" [iconOnly]="true"
+                              [icon]="removeIcon" [label]="'Quitar '+nombrePredio(destino.predioId)"
+                              (pressed)="eliminarDestino($index)" [disabled]="saving()" />
+                          </li>
                         }
                       </ol>
                     }
@@ -147,12 +155,21 @@
                     @if (!participantes().length) {
                       <p class="e2-request-empty">Todavía no hay acompañantes. Puedes continuar.</p>
                     } @else {
+                      <div class="e2-request-selection-heading">
+                        <strong>Acompañantes incluidos</strong><span>{{participantes().length}}</span>
+                      </div>
                       <ul class="e2-request-list" aria-label="Participantes incluidos">
                         @for (p of participantes(); track p.empleadoId) {
-                          <li><div><strong>{{nombreParticipante(p.empleadoId)}}</strong><small>{{p.funcion}}</small></div>
-                            <button type="button" class="admin-secondary-button e2-request-remove"
-                              [attr.aria-label]="'Quitar '+nombreParticipante(p.empleadoId)"
-                              (click)="eliminarParticipante($index)" [disabled]="saving()">Quitar</button></li>
+                          <li>
+                            <span class="e2-request-item-marker" aria-hidden="true"><fa-icon [icon]="participantIcon" /></span>
+                            <div class="e2-request-item-copy">
+                              <strong>{{nombreParticipante(p.empleadoId)}}</strong>
+                              <small><span>Función:</span> {{p.funcion}}</small>
+                            </div>
+                            <app-button class="e2-request-remove" size="small" tone="danger-ghost" [iconOnly]="true"
+                              [icon]="removeIcon" [label]="'Quitar '+nombreParticipante(p.empleadoId)"
+                              (pressed)="eliminarParticipante($index)" [disabled]="saving()" />
+                          </li>
                         }
                       </ul>
                     }
@@ -181,8 +198,14 @@
                     </div>
                     @if (recursoSeleccionado(); as r) {
                       <div class="e2-request-stock" [class.e2-request-stock--missing]="seleccionSinStock()" role="status">
-                        <strong>En suministros: {{r.disponibleTecnico ?? r.disponible}} {{r.unidad || 'und'}}</strong>
-                        @if (r.tipo === 'CONSUMIBLE') {<span>En almacén comercial: {{r.disponibleComercial ?? 0}} {{r.unidad || 'und'}}</span>}
+                        @if (r.tipo === 'CONSUMIBLE') {
+                          <strong>En suministros: {{r.disponibleTecnico ?? r.disponible}} {{r.unidad || 'und'}}</strong>
+                          @if (mostrarStockComercial(r)) {
+                            <span>En almacén comercial: {{r.disponibleComercial ?? 0}} {{r.unidad || 'und'}}</span>
+                          }
+                        } @else {
+                          <strong>Disponibilidad: {{r.disponible}} {{r.unidad || 'und'}}</strong>
+                        }
                         <small>{{disponibleSeleccionado()}}</small>
                       </div>
                     }
@@ -194,11 +217,22 @@
                     @if (!recursos().length) {
                       <p class="e2-request-empty">No has añadido materiales ni equipos. Puedes continuar.</p>
                     } @else {
+                      <div class="e2-request-selection-heading">
+                        <strong>Recursos incluidos</strong><span>{{recursos().length}}</span>
+                      </div>
                       <ul class="e2-request-list" aria-label="Recursos incluidos">
                         @for (r of recursos(); track $index) {
-                          <li><div><strong>{{nombreRecurso(r)}}</strong><small>{{r.cantidad}} {{unidadRecurso(r)}}</small></div>
-                            <button type="button" class="admin-secondary-button e2-request-remove" (click)="eliminarRecurso($index)"
-                              [attr.aria-label]="'Quitar '+nombreRecurso(r)" [disabled]="saving()">Quitar</button></li>
+                          <li>
+                            <span class="e2-request-item-marker" aria-hidden="true"><fa-icon [icon]="r.bienId != null ? equipmentIcon : supplyIcon" /></span>
+                            <div class="e2-request-item-copy">
+                              <strong>{{nombreRecurso(r)}}</strong>
+                              <small>{{r.bienId != null ? 'Equipo o bien' : 'Suministro'}}</small>
+                            </div>
+                            <span class="e2-request-item-quantity"><small>Cantidad</small><strong>{{r.cantidad}} {{unidadRecurso(r)}}</strong></span>
+                            <app-button class="e2-request-remove" size="small" tone="danger-ghost" [iconOnly]="true"
+                              [icon]="removeIcon" [label]="'Quitar '+nombreRecurso(r)"
+                              (pressed)="eliminarRecurso($index)" [disabled]="saving()" />
+                          </li>
                         }
                       </ul>
                     }

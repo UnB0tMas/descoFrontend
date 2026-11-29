@@ -1,3 +1,4 @@
+import { VisitasTabsComponent } from '../../../../../../../visitas/adapter/in/ui/components/visitas-tabs';
 import { ListViewSwitchComponent } from '../../../../../../../../../shared/data-display/list-view-switch/list-view-switch';
 import { RecordCardComponent } from '../../../../../../../../../shared/data-display/record-card/record-card';
 import { ChangeDetectionStrategy, Component, OnInit, ViewChild, ElementRef, AfterViewInit, inject, signal } from '@angular/core';
@@ -23,7 +24,7 @@ import { ToastService } from '../../../../../../../../../shared/feedback/toast-c
 import { ActionConfirmDialogComponent } from '../../../../../../../../../shared/feedback/action-confirm-dialog/action-confirm-dialog';
 import { SolicitudSalidaTecnicaModal } from '../solicitud-tecnica/solicitud-tecnica';
 @Component({selector:'app-operativas-list',standalone:true,
- imports: [ListViewSwitchComponent, RecordCardComponent, DatePipe,FormsModule,RouterLink,FaIconComponent,PageHeaderComponent,ActionConfirmDialogComponent,PaginatorComponent,
+ imports: [VisitasTabsComponent, ListViewSwitchComponent, RecordCardComponent, DatePipe,FormsModule,RouterLink,FaIconComponent,PageHeaderComponent,ActionConfirmDialogComponent,PaginatorComponent,
    LoadingStateComponent,ErrorStateComponent,EmptyStateComponent,PermissionDirective,SolicitudSalidaTecnicaModal],
  providers:[...provideSalidasE2()],templateUrl:'./operativas-list.html',styleUrl:'./operativas-list.css',
  changeDetection:ChangeDetectionStrategy.OnPush})
@@ -120,7 +121,8 @@ export class OperativasListPage implements OnInit, AfterViewInit {
  }
  applySearch():void {this.busqueda=this.buscar.trim().toLocaleLowerCase();}
  filtered():ResumenE2[]{const q=this.busqueda;return q?this.items().filter(x=>
-   x.nombre.toLocaleLowerCase().includes(q)||String(x.salidaId).includes(q)):this.items();}
+   x.nombre.toLocaleLowerCase().includes(q)||String(x.salidaId).includes(q)||
+   (x.responsableNombre??'').toLocaleLowerCase().includes(q)):this.items();}
  totalPages():number {return Math.max(1,Math.ceil(this.total()/this.size));}
  changePage(page:number):void {this.page=page;this.load();}
  changeSize(size:number):void {this.size=size;this.page=1;this.load();}

@@ -1,81 +1,106 @@
 <div class="desco-page">
-  <app-page-header title="Operaciones de almacén" eyebrow="Recursos"
-    subtitle="Habilitación de productos por UOT y transferencia con Kardex en ambos almacenes." [icon]="icon">
-    <div pageActions class="flex flex-wrap gap-2">
-      <a class="admin-secondary-button" routerLink="/recursos/almacenes">Volver a almacenes</a>
-      <button type="button" class="admin-secondary-button" [disabled]="loading()" (click)="load()">
-        <fa-icon [icon]="refreshIcon" /> Actualizar
-      </button>
+  <app-page-header title="Políticas y transferencias" eyebrow="Recursos"
+    subtitle="Usos permitidos de productos y transferencias entre almacenes." [icon]="icon">
+    <div pageActions class="resource-header-actions">
+      <a class="admin-secondary-button" routerLink="/recursos/almacenes" title="Volver a almacenes"><fa-icon [icon]="backIcon" /> Volver</a>
+      @if (canEdit()) { <app-button label="Nueva transferencia" [icon]="transferIcon" tone="primary" [disabled]="loading() || working() || uot.isGeneral()" (pressed)="openTransfer()" /> }
+      <app-button label="Actualizar" [icon]="refreshIcon" [disabled]="loading()" (pressed)="load()" />
     </div>
   </app-page-header>
   @if (errorMessage()) { <div class="admin-inline-error" role="alert">{{ errorMessage() }}</div> }
-  @if (loading()) { <section class="admin-surface warehouse-policy-panel">Cargando políticas y almacenes...</section> }
-  <section class="admin-surface warehouse-policy-panel">
-    <header><h2>Catálogo general · políticas de {{ uot.label() }}</h2>
-      <p>La venta y el uso interno se habilitan por separado, sin duplicar productos.</p></header>
-    <input class="admin-input" type="search" placeholder="Buscar producto por código o nombre" [value]="productSearch()"
-      (input)="productSearch.set($any($event.target).value)" />
-    <div class="admin-table-wrap">
-      <table class="admin-table"><thead><tr><th>Producto</th><th>Stock UOT</th><th>Venta</th><th>Uso interno</th><th></th></tr></thead>
+  @if (loading()) { <section class="admin-surface warehouse-policy-panel resource-section-stack">Cargando políticas y almacenes...</section> }
+  <section class="admin-surface warehouse-policy-panel resource-section-stack">
+    <header class="resource-section-heading"><h2><fa-icon class="mr-2" [icon]="icon" />Políticas de productos · {{ uot.label() }}</h2></header>
+    <div class="resource-filter-bar"><label class="resource-filter-field resource-filter-field--search"><span>Buscar</span><input class="admin-input" type="search" placeholder="Código o producto" [value]="productSearch()"
+      (input)="changeSearch($any($event.target).value)" /></label></div>
+    <div class="admin-table-wrap resource-table-scroll" tabindex="0" role="region" aria-label="Políticas de productos">
+      <table class="admin-table resource-table--fill"><thead><tr><th>Producto</th><th>Stock UOT</th><th>Venta</th><th>Uso interno</th><th class="text-right">Acciones</th></tr></thead>
         <tbody>
           @for (p of visiblePolicies(); track p.productoId) {
             <tr><td><div class="admin-stack-copy"><strong>{{ p.nombre }}</strong><span>{{ p.codigo }}</span></div></td>
               <td>{{ (p.stockActual - p.stockReservado) | number:'1.0-3' }}</td>
-              <td>{{ p.configurado && p.permiteVenta ? 'Habilitada' : 'No habilitada' }}</td>
-              <td>{{ p.configurado && p.permiteUsoInterno ? 'Habilitado' : 'No habilitado' }}</td>
-              <td><button type="button" class="admin-secondary-button admin-secondary-button--small" [disabled]="!canEdit() || working()"
-                (click)="editPolicy(p)">Configurar</button></td>
+              <td><span class="admin-status" [class.admin-status--active]="p.configurado && p.permiteVenta" [class.admin-status--inactive]="!p.configurado || !p.permiteVenta">{{ p.configurado && p.permiteVenta ? 'Habilitada' : 'No habilitada' }}</span></td>
+              <td><span class="admin-status" [class.admin-status--active]="p.configurado && p.permiteUsoInterno" [class.admin-status--inactive]="!p.configurado || !p.permiteUsoInterno">{{ p.configurado && p.permiteUsoInterno ? 'Habilitado' : 'No habilitado' }}</span></td>
+              <td><div class="admin-row-actions">
+                @if (canEdit() && !uot.isGeneral()) {
+                  <app-button label="Configurar producto" [icon]="icon" [iconOnly]="true" size="small"
+                    [disabled]="working() || loading()" (pressed)="editPolicy(p)" />
+                }
+              </div></td>
             </tr>
           } @empty { <tr><td colspan="5">No se encontraron productos.</td></tr> }
         </tbody>
       </table>
     </div>
-    @if (editingPolicyId() !== null) {
-      <div class="warehouse-policy-edit">
-        <h3>Configurar producto #{{ editingPolicyId() }}</h3>
-        <label><input type="checkbox" [checked]="saleEnabled()" (change)="saleEnabled.set($any($event.target).checked)" /> Habilitar venta POS</label>
-        <label><input type="checkbox" [checked]="internalEnabled()" (change)="internalEnabled.set($any($event.target).checked)" /> Habilitar uso interno</label>
-        <div class="flex flex-wrap gap-2">
-          <button type="button" class="admin-primary-button" [disabled]="working()" (click)="savePolicy()">Guardar políticas</button>
-          <button type="button" class="admin-secondary-button" (click)="editingPolicyId.set(null)">Cancelar</button>
+    <app-paginator [page]="page()" [size]="pageSize()" [totalRecords]="filteredPolicies().length" [totalPages]="totalPages()"
+      (pageChange)="changePage($event)" (sizeChange)="changePageSize($event)" />
+  </section>
+  <app-modal-shell #policyModal title="Configurar producto" eyebrow="Almacenes" [icon]="icon" [busy]="working()" (closed)="closePolicy()">
+    @if (editingPolicy(); as policy) {
+      <div class="resource-section-fields">
+        <div class="resource-form-summary">
+          <strong>{{ policy.nombre }}</strong>
+          <span>{{ policy.codigo }} · {{ uot.label() }}</span>
+        </div>
+        <div class="resource-form-section"><fa-icon class="mr-2" [icon]="icon" />Usos permitidos</div>
+        <div class="resource-form-summary">
+          <strong><fa-icon class="mr-2" [icon]="saleIcon" />Venta</strong>
+          <app-toggle label="Habilitar venta" [checked]="saleEnabled()" [disabled]="working()"
+            (checkedChange)="saleEnabled.set($event)" />
+          <small>Permite comercializar el producto.</small>
+        </div>
+        <div class="resource-form-summary">
+          <strong><fa-icon class="mr-2" [icon]="internalIcon" />Uso interno</strong>
+          <app-toggle label="Habilitar uso interno" [checked]="internalEnabled()" [disabled]="working()"
+            (checkedChange)="internalEnabled.set($event)" />
+          <small>Permite solicitar el producto para actividades internas.</small>
         </div>
       </div>
     }
-  </section>
-  <section class="admin-surface warehouse-policy-panel">
-    <header><h2><fa-icon [icon]="transferIcon" /> Transferencia entre almacenes</h2>
-      <p>Requiere autorización para las UOT de origen y destino. Las existencias pertenecen siempre al almacén correspondiente.</p></header>
-    <div class="warehouse-policy-form">
-      <label class="admin-field"><span>Almacén origen (UOT actual)</span>
+    @if (formError()) { <div class="admin-inline-error" role="alert">{{ formError() }}</div> }
+    <div modalActions class="admin-row-actions">
+      <app-button label="Cancelar" [disabled]="working()" (pressed)="policyModal.requestClose()" />
+      <app-button label="Guardar" [icon]="saveIcon" tone="primary" [disabled]="working() || !editingPolicy()" (pressed)="savePolicy()" />
+    </div>
+  </app-modal-shell>
+  <app-modal-shell #transferModal title="Registrar transferencia" eyebrow="Almacenes" [icon]="transferIcon" size="wide" [busy]="working()" (closed)="closeTransfer()">
+    <div class="resource-section-fields">
+      <div class="resource-form-section"><fa-icon class="mr-2" [icon]="warehouseIcon" />Almacenes</div>
+      <label class="admin-field"><span class="admin-field-label">Almacén origen (UOT actual)</span>
         <select class="admin-select" [disabled]="working()" [value]="sourceId()" (change)="onTransferWarehouseChange($any($event.target).value,true)">
           <option value="0">Seleccionar origen</option>
           @for (w of warehouses(); track w.almacenId) {
             @if (w.uotPropietariaId === uot.selectedId()) { <option [value]="w.almacenId">{{ w.nombre }}</option> }
           }
         </select></label>
-      <label class="admin-field"><span>Almacén destino</span>
+      <label class="admin-field"><span class="admin-field-label">Almacén destino</span>
         <select class="admin-select" [disabled]="working()" [value]="destinationId()" (change)="onTransferWarehouseChange($any($event.target).value,false)">
           <option value="0">Seleccionar destino</option>
           @for (w of warehouses(); track w.almacenId) {
             @if (w.almacenId !== sourceId()) { <option [value]="w.almacenId">{{ w.nombre }} · {{ w.uotPropietaria }}</option> }
           }
         </select></label>
-      <label class="admin-field"><span>Producto disponible en origen</span>
+      <div class="resource-form-section"><fa-icon class="mr-2" [icon]="internalIcon" />Producto y cantidad</div>
+      <label class="admin-field"><span class="admin-field-label">Producto disponible en origen</span>
         <select class="admin-select" [disabled]="working() || transferLoading() || !sourceId() || !destinationId()" [value]="productId()" (change)="onTransferProductChange($any($event.target).value)">
           <option value="0">Seleccionar producto</option>
           @for (st of transferProducts(); track st.productoId) {
             <option [value]="st.productoId" [disabled]="!st.apto">{{ st.producto }} · {{ st.stockDisponible | number:'1.0-3' }} disponibles{{ st.apto ? '' : ' · No apto: ' + st.motivo }}</option>
           }
         </select></label>
-      <label class="admin-field"><span>Cantidad a transferir</span>
+      <label class="admin-field"><span class="admin-field-label">Cantidad a transferir</span>
         <input class="admin-input" type="number" min="0.001" step="0.001" [max]="maxQuantity()" [disabled]="working() || !selectedTransferProduct()?.apto || transferLoading()" [value]="quantity()"
           (input)="onQuantityInput($event)" />
         @if (selectedTransferProduct()?.apto) { <small>Máximo disponible: {{ maxQuantity() | number:'1.0-3' }} {{ selectedTransferProduct()?.unidadMedida }}</small> }
       </label>
-      <label class="admin-field warehouse-policy-wide"><span>Observación</span>
-        <input class="admin-input" maxlength="300" [value]="observation()" (input)="observation.set($any($event.target).value)" /></label>
+      <label class="admin-field admin-field-span-2"><span class="admin-field-label">Observación (opcional)</span>
+        <textarea class="admin-textarea" rows="2" maxlength="300" [disabled]="working()" [value]="observation()" (input)="observation.set($any($event.target).value)"></textarea></label>
     </div>
-    <button type="button" class="admin-primary-button" [disabled]="working() || loading() || transferLoading() || !canEdit() || !selectedTransferProduct()?.apto || !validQuantity() || !sourceId() || !destinationId() || sourceId() === destinationId()"
-      (click)="transfer()">Registrar transferencia y Kardex</button>
-  </section>
+    @if (transferLoading()) { <p role="status">Consultando productos disponibles...</p> }
+    @if (formError()) { <div class="admin-inline-error" role="alert">{{ formError() }}</div> }
+    <div modalActions class="admin-row-actions">
+      <app-button label="Cancelar" [disabled]="working()" (pressed)="transferModal.requestClose()" />
+      <app-button label="Registrar transferencia" [icon]="transferIcon" tone="primary" [disabled]="working() || loading() || transferLoading() || !canEdit() || !selectedTransferProduct()?.apto || !validQuantity() || !sourceId() || !destinationId() || sourceId() === destinationId()" (pressed)="transfer()" />
+    </div>
+  </app-modal-shell>
 </div>

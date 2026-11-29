@@ -30,6 +30,7 @@ export class GpIncidenciaDetalle implements OnInit {
   readonly backIcon = faArrowLeft;
   readonly refreshIcon = faRotate;
   readonly pageIcon = faStethoscope;
+  readonly parametrosActividad={...this.route.snapshot.queryParams,seccion:'incidencias'};
   readonly predioId = Number(this.route.snapshot.paramMap.get('predioId'));
   readonly parcelaId = Number(this.route.snapshot.paramMap.get('parcelaId'));
   readonly actividadId = Number(this.route.snapshot.paramMap.get('actividadId'));

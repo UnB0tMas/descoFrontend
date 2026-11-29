@@ -14,6 +14,7 @@ export interface SupplyMovementCreateRequest {
     tipoMovimiento: string;
     cantidad: number;
     documentoReferencia?: string;
+    archivoSustentoId?: number;
+    motivoSalida?: string;
     observacion?: string;
 }
-

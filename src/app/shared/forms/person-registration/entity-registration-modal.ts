@@ -114,6 +114,10 @@ export class EntityRegistrationModalComponent {
   readonly minBirth = minBirthDateIso();
   readonly maxBirth = maxBirthDateIso();
   readonly extraForm = new FormRecord<FormControl<string>>({});
+  readonly lookupForm = this.fb.nonNullable.group({
+    tipoDocumento: ['DNI', Validators.required],
+    numeroDocumento: ['', Validators.required],
+  });
 
   readonly form = this.fb.nonNullable.group({
     tipoDocumento: ['DNI', Validators.required], numeroDocumento: ['', Validators.required],
@@ -158,6 +162,11 @@ export class EntityRegistrationModalComponent {
     }
     if (options.initial) this.fill(options.initial, true);
     else this.resetLocks();
+    this.lookupForm.reset({
+      tipoDocumento: this.form.controls.tipoDocumento.value,
+      numeroDocumento: this.form.controls.numeroDocumento.value,
+    });
+    this.setLookupValidators();
     this.setRequiredFields();
     this.baseline = options.initial ? this.form.getRawValue() : null;
     this.baselineExtras = options.initial ? JSON.stringify(this.extraForm.getRawValue()) : null;
@@ -170,49 +179,73 @@ export class EntityRegistrationModalComponent {
     return doc === 'RUC' ? (this.config()?.rucKind ?? 'EMPRESA') : 'PERSONA';
   }
   documents(): readonly PersonDocumentOption[] { return this.config()?.documents ?? DEFAULT_DOCUMENTS; }
-  maxDoc(): number {
-    switch (this.form.controls.tipoDocumento.value) {
+  maxDoc(type = this.lookupForm.controls.tipoDocumento.value): number {
+    switch (type) {
       case 'DNI': return 8;
       case 'RUC': return 11;
       case 'CE': return 20;
       default: return 30;
     }
   }
-  inputMode(): 'numeric' | 'text' {
-    return ['DNI', 'RUC'].includes(this.form.controls.tipoDocumento.value) ? 'numeric' : 'text';
+  inputMode(type = this.lookupForm.controls.tipoDocumento.value): 'numeric' | 'text' {
+    return ['DNI', 'RUC'].includes(type) ? 'numeric' : 'text';
   }
   hidden(key: string): boolean { return !!this.config()?.hiddenFields?.includes(key as keyof PersonIdentityLocks); }
-  private documentValid(): boolean { return this.form.controls.numeroDocumento.valid; }
-  canSearch(): boolean { return !this.busy() && this.documentValid() && !this.documentLocked(); }
-
+  fixedIdentity(): boolean {
+    const config = this.config();
+    return !!(config?.initial || config?.roleId);
+  }
+  pendingDocument(): boolean {
+    return this.documentLocked() && (
+      this.lookupForm.controls.tipoDocumento.value !== this.form.controls.tipoDocumento.value ||
+      this.lookupForm.controls.numeroDocumento.value !== this.form.controls.numeroDocumento.value
+    );
+  }
+  canSearch(): boolean {
+    return !!this.config() && !this.fixedIdentity() && !this.busy() && !this.saving()
+      && !this.manualPrompt() && this.lookupForm.valid
+      && (!this.documentLocked() || this.pendingDocument());
+  }
+  searchFromKeyboard(event: Event): void {
+    event.preventDefault();
+    if (this.canSearch()) this.search();
+  }
   documentTypeChanged(): void {
-    if (this.documentLocked()) return;
-    this.form.controls.numeroDocumento.setValue('');
-    this.invalidateLookup();
-    this.setDocumentValidators();
-    this.setRequiredFields();
+    if (this.fixedIdentity() || this.busy() || this.saving()) return;
+    this.lookupForm.controls.numeroDocumento.reset('');
+    this.setLookupValidators();
+    if (!this.documentLocked()) this.applyLookupDocument();
   }
   documentChanged(): void {
-    if (this.documentLocked()) return;
-    const control = this.form.controls.numeroDocumento;
-    control.setValue(this.cleanDoc(control.value), { emitEvent: false });
-    this.invalidateLookup();
-    control.updateValueAndValidity({ emitEvent: false });
+    if (this.fixedIdentity() || this.busy() || this.saving()) return;
+    const control = this.lookupForm.controls.numeroDocumento;
+    control.setValue(this.cleanDoc(control.value, this.lookupForm.controls.tipoDocumento.value), {emitEvent:false});
+    if (!this.documentLocked()) this.applyLookupDocument();
   }
-  private cleanDoc(raw: string): string {
-    const numeric = this.inputMode() === 'numeric';
-    return (raw || '').toUpperCase().replace(numeric ? /\D/g : /[^A-Z0-9]/g, '').slice(0, this.maxDoc());
+  private cleanDoc(raw: string, type = this.form.controls.tipoDocumento.value): string {
+    const numeric = this.inputMode(type) === 'numeric';
+    return (raw || '').toUpperCase().replace(numeric ? /\D/g : /[^A-Z0-9]/g, '').slice(0, this.maxDoc(type));
   }
-  private setDocumentValidators(): void {
-    const type = this.form.controls.tipoDocumento.value;
-    const list = type === 'DNI' ? [Validators.required, dniValidator]
+  private documentValidators(type: string) {
+    return type === 'DNI' ? [Validators.required, dniValidator]
       : type === 'RUC' && this.config()?.rucKind === 'PERSONA'
         ? [Validators.required, rucValidator('NATURAL')]
         : type === 'RUC' ? [Validators.required, Validators.pattern(/^\d{11}$/)]
         : type === 'CE' ? [Validators.required, Validators.pattern(/^[A-Z0-9]{6,20}$/)]
         : [Validators.required, Validators.pattern(/^[A-Z0-9]{5,30}$/)];
-    this.form.controls.numeroDocumento.setValidators(list);
-    this.form.controls.numeroDocumento.updateValueAndValidity({ emitEvent: false });
+  }
+  private setDocumentValidators(): void {
+    this.form.controls.numeroDocumento.setValidators(this.documentValidators(this.form.controls.tipoDocumento.value));
+    this.form.controls.numeroDocumento.updateValueAndValidity({emitEvent:false});
+  }
+  private setLookupValidators(): void {
+    this.lookupForm.controls.numeroDocumento.setValidators(this.documentValidators(this.lookupForm.controls.tipoDocumento.value));
+    this.lookupForm.controls.numeroDocumento.updateValueAndValidity({emitEvent:false});
+  }
+  private applyLookupDocument(): void {
+    this.form.patchValue(this.lookupForm.getRawValue(), {emitEvent:false});
+    this.setDocumentValidators();
+    this.invalidateLookup();
   }
   private setRequiredFields(): void {
     // Registros ya persistidos por la búsqueda admiten completar cero campos opcionales.
@@ -248,6 +281,7 @@ export class EntityRegistrationModalComponent {
     this.busy.set(false); this.blocked.set(false); this.warning.set(null); this.roleId.set(null);
     this.manualPrompt.set(false);
     this.identityId.set(null); this.resolution.set(null); this.found.set(false);
+    this.documentLocked.set(false);
     this.baseline = null; this.baselineExtras = null;
     this.resetLocks();
     this.form.patchValue({nombres:'',apellidoPaterno:'',apellidoMaterno:'',fechaNacimiento:'',sexo:'',
@@ -255,7 +289,11 @@ export class EntityRegistrationModalComponent {
     this.setRequiredFields();
   }
   private fill(data: Partial<EntityDraft>, established: boolean): void {
-    this.form.patchValue(data, { emitEvent: false });
+    // El documento de la selección se conserva al completar sus datos.
+    this.form.patchValue(this.fixedIdentity() ? data : {
+      ...data, tipoDocumento:this.form.controls.tipoDocumento.value,
+      numeroDocumento:this.form.controls.numeroDocumento.value,
+    }, {emitEvent:false});
     this.district.set(data.distritoCodigo ?? ''); this.center.set(data.centroPobladoId || null);
     const has = (value: unknown): boolean => typeof value === 'string' ? value.trim().length > 0 : !!value;
     const isLocked = established && !this.config()?.allowOverwrite;
@@ -301,7 +339,10 @@ export class EntityRegistrationModalComponent {
     if (!result.found) {
       this.found.set(false); this.setRequiredFields();
       if (result.manualEntryAllowed) this.promptManualEntry();
-      else this.warning.set(result.message || 'La validación está en proceso. Intente nuevamente.');
+      else {
+        this.blocked.set(true);
+        this.warning.set(result.message || 'La validación está en proceso. Intente nuevamente.');
+      }
       return;
     }
     const values: Partial<EntityDraft> = {
@@ -323,6 +364,7 @@ export class EntityRegistrationModalComponent {
 
   acceptManualEntry(): void {
     this.manualPrompt.set(false);
+    this.documentLocked.set(true);
     const control = this.entityKind() === 'PERSONA' ? 'nombres' : 'razonSocial';
     // Permanece en el formulario actual y no se realiza ningún INSERT al confirmar la alerta.
     this.dialog.nativeElement.querySelector<HTMLInputElement>(`[formControlName="${control}"]`)?.focus();
@@ -330,7 +372,8 @@ export class EntityRegistrationModalComponent {
 
   cancelManualEntry(): void {
     this.manualPrompt.set(false);
-    this.close();
+    this.blocked.set(true);
+    this.warning.set('Busque otro documento o vuelva a consultar.');
   }
 
   cancelFromKeyboard(): void {
@@ -342,8 +385,13 @@ export class EntityRegistrationModalComponent {
     if (!this.canSearch()) { this.warning.set('Ingrese un documento válido.'); return; }
     const config = this.config();
     if (!config) return;
-    const type = this.form.controls.tipoDocumento.value;
-    const document = this.cleanDoc(this.form.controls.numeroDocumento.value);
+    const type = this.lookupForm.controls.tipoDocumento.value;
+    const document = this.cleanDoc(this.lookupForm.controls.numeroDocumento.value, type);
+    // Solo Buscar reemplaza la identidad seleccionada y sus datos asociados.
+    if (this.documentLocked()) {
+      this.extraForm.reset(Object.fromEntries((config.extras ?? []).map(field => [field.key, field.value ?? ''])));
+    }
+    this.applyLookupDocument();
     const token = ++this.sequence;
     this.busy.set(true); this.warning.set(null);
     if (config.lookupLocal) {
@@ -352,13 +400,14 @@ export class EntityRegistrationModalComponent {
           if (token !== this.sequence) return;
           if (local) {
             this.busy.set(false);
+            if (!this.matchesDocument(local.data?.tipoDocumento, local.data?.numeroDocumento)) return;
             this.roleId.set(local.roleId ?? null); this.identityId.set(local.entityId ?? null);
             this.fill(local.data ?? {}, true); this.documentLocked.set(true);
             return;
           }
           this.queryIdentity(type, document, token);
         },
-        error: e => { if (token === this.sequence) { this.busy.set(false); this.warning.set(mapOpenApiError(e).message); } },
+        error: e => { if (token === this.sequence) { this.busy.set(false); this.blocked.set(true); this.warning.set(mapOpenApiError(e).message); } },
       });
     } else this.queryIdentity(type, document, token);
   }
@@ -370,6 +419,10 @@ export class EntityRegistrationModalComponent {
     this.identities.resolve(target, type, document).subscribe({
         next: result => {
           if (token !== this.sequence) return;
+          if (result.found && !this.matchesDocument(result.documentType, result.documentNumber)) {
+            this.busy.set(false);
+            return;
+          }
           if (result.found && result.isPartner && this.config()?.lookupRegistered) {
             if (!result.entityId) {
               this.busy.set(false); this.blocked.set(true);
@@ -381,6 +434,7 @@ export class EntityRegistrationModalComponent {
             })).subscribe({
               next: existing => {
                 if (token !== this.sequence) return;
+                if (!this.matchesDocument(existing.data?.tipoDocumento, existing.data?.numeroDocumento)) return;
                 this.prefillResolution(result);
                 this.roleId.set(existing.roleId ?? null);
                 if (existing.data) this.fill(existing.data, true);
@@ -398,9 +452,18 @@ export class EntityRegistrationModalComponent {
           this.busy.set(false);
         },
         error: () => {
-          if (token === this.sequence) { this.busy.set(false); this.warning.set('No se pudo completar la búsqueda. Intente nuevamente.'); }
+          if (token === this.sequence) { this.busy.set(false); this.blocked.set(true); this.warning.set('No se pudo completar la búsqueda. Intente nuevamente.'); }
         },
       });
+  }
+  private matchesDocument(type?: string | null, number?: string | null): boolean {
+    const current = this.form.getRawValue();
+    if ((type && type !== current.tipoDocumento) || (number && this.cleanDoc(number, current.tipoDocumento) !== current.numeroDocumento)) {
+      this.blocked.set(true);
+      this.warning.set('No se pudo verificar el documento. Intente nuevamente.');
+      return false;
+    }
+    return true;
   }
   geography(value: GeographySelection): void {
     if (this.locks().geography && this.entityKind() === 'PERSONA') {

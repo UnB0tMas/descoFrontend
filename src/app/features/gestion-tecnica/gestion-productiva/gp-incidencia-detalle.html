@@ -1,12 +1,12 @@
 <div class="desco-page gp-page gp-sanitary-page">
   <app-breadcrumb variant="compact" [showHome]="false"
     [segments]="[{label:'Predios',url:'/gestion-tecnica/gestion-productiva'},
-                 {label:'Parcela',url:'/gestion-tecnica/gestion-productiva/predios/'+predioId+'/parcelas/'+parcelaId},
-                 {label:'Actividad',url:'/gestion-tecnica/gestion-productiva/predios/'+predioId+'/parcelas/'+parcelaId+'/actividades/'+actividadId,queryParams:{seccion:'incidencias'}},
+                 {label:'Parcela',url:'/gestion-tecnica/gestion-productiva/predios/'+predioId+'/parcelas/'+parcelaId,queryParams:parametrosActividad},
+                 {label:'Actividad',url:'/gestion-tecnica/gestion-productiva/predios/'+predioId+'/parcelas/'+parcelaId+'/actividades/'+actividadId,queryParams:parametrosActividad},
                  {label:'Incidencia #'+incidenciaId,url:''}]" />
   <app-page-header [title]="'Incidencia #'+incidenciaId" eyebrow="Gestión productiva · Sanidad" [icon]="pageIcon">
     <div pageActions class="flex flex-wrap gap-2">
-      <a class="admin-secondary-button" [routerLink]="['/gestion-tecnica/gestion-productiva/predios',predioId,'parcelas',parcelaId,'actividades',actividadId]" [queryParams]="{seccion:'incidencias'}"><fa-icon [icon]="backIcon" /> Incidencias</a>
+      <a class="admin-secondary-button" [routerLink]="['/gestion-tecnica/gestion-productiva/predios',predioId,'parcelas',parcelaId,'actividades',actividadId]" [queryParams]="{seccion:'incidencias'}" queryParamsHandling="merge"><fa-icon [icon]="backIcon" /> Incidencias</a>
       <button type="button" class="admin-secondary-button" [disabled]="loading()" (click)="load()"><fa-icon [icon]="refreshIcon" /> Actualizar</button>
     </div>
   </app-page-header>

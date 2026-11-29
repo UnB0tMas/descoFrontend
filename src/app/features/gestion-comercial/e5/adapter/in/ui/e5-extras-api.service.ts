@@ -18,7 +18,7 @@ export interface E5BeneficiarioHistorial {
 }
 export interface E5Beneficiario {
   liquidacionId:number; beneficiarioPersonaId:number; documento:string; nombre:string; uotId?:number;
-  historial:E5BeneficiarioHistorial[];
+  historial:E5BeneficiarioHistorial[]; fondosDisponibles?:number|null;
 }
 export interface E5PagoBeneficiario {
   importe:number; medioPago:'YAPE'|'PLIN'|'EFECTIVO'|'DEPOSITO';

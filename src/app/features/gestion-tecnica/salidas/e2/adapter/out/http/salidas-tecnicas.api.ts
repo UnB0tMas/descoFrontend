@@ -88,6 +88,13 @@ export class SalidasTecnicasApi {
       .pipe(map(r => unwrapApiResponse<MisSalidasPagina>(r)!));
   }
 
+  asignadas(uotId: number, filtro: {buscar?: string; pagina: number; tamano: number}) {
+    let params = this.params(uotId).set('pagina', filtro.pagina).set('tamano', filtro.tamano);
+    if (filtro.buscar) params = params.set('buscar', filtro.buscar);
+    return this.http.get<ApiEnvelope<MisSalidasPagina>>(`${this.base}/mis-salidas/asignadas`, {params})
+      .pipe(map(r => unwrapApiResponse<MisSalidasPagina>(r)!));
+  }
+
   miActividad(uotId: number, salidaId: number) {
     return this.http.get<ApiEnvelope<MiSalidaActividad>>(
       `${this.base}/mis-salidas/${salidaId}/actividad`, {params: this.params(uotId)})

@@ -6,7 +6,7 @@
     </header>
     @if(error()){<div class="admin-inline-error" role="alert">{{error()}}</div>}
     <form class="admin-form-grid" [formGroup]="form" (ngSubmit)="save()">
-      <div class="warehouse-product-summary"><strong>{{item()?.producto}}</strong><small>{{item()?.almacen}}</small></div>
+      <div class="resource-form-summary"><strong>{{item()?.producto}}</strong><small>{{item()?.almacen}}</small></div>
       @if(operation()==='EDITAR'){
         <div class="admin-field admin-field-span-2"><label for="warehouseProductMinimum">Stock mínimo</label><input id="warehouseProductMinimum" class="admin-input" type="number" min="0" step="0.001" formControlName="stockMinimo" /><app-form-error [control]="form.controls.stockMinimo" fieldLabel="El stock mínimo" /></div>
       }

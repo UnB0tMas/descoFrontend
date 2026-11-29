@@ -17,5 +17,5 @@ export interface E2SalidaResumenResponse {
     fechaFinPrevista?: string;
     fechaInicioPrevista?: string;
     solicitanteEmpleadoId?: number;
+    responsableNombre?: string;
 }
-

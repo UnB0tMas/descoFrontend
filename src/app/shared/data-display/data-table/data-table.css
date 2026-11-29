@@ -18,7 +18,7 @@
 }
 
 .desco-data-table {
-  width: max-content;
+  width: 100%;
   min-width: 100%;
   table-layout: auto;
 }
@@ -30,7 +30,7 @@
 
 /* Variante administrativa: el viewport desplaza horizontalmente la tabla, no la página. */
 .desco-data-table.admin-table {
-  width: max-content;
+  width: 100%;
   min-width: 100%;
   table-layout: auto;
   border-collapse: separate;

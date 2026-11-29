@@ -18,5 +18,6 @@ export interface SupplyUpdateRequest {
      */
     unidadMedida: string;
     stockMinimo?: number;
+    permiteSalidaTecnica?: boolean;
 }
 

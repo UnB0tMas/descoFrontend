@@ -57,7 +57,7 @@
           <app-form-error [control]="createForm.controls.nombre" fieldLabel="El nombre" />
         </div>
 
-        <div class="warehouse-form-section admin-field-span-2">
+        <div class="resource-form-section admin-field-span-2">
           <span>Ubicación del almacén</span>
         </div>
 
@@ -140,7 +140,7 @@
           </small>
         </div>
 
-        <div class="warehouse-form-section admin-field-span-2">
+        <div class="resource-form-section admin-field-span-2">
           <span>Producto y contexto</span>
         </div>
 
@@ -181,7 +181,7 @@
           }
         </div>
 
-        <div class="warehouse-form-section admin-field-span-2">
+        <div class="resource-form-section admin-field-span-2">
           <span>Existencias</span>
         </div>
 
@@ -215,12 +215,12 @@
           />
         </div>
 
-        <div class="warehouse-form-section admin-field-span-2">
+        <div class="resource-form-section admin-field-span-2">
           <span>Valorización de la entrada</span>
         </div>
 
         <div class="admin-field">
-          <label for="almacen-operation-form-field-11">Costo unitario <span class="warehouse-optional">(opcional)</span></label>
+          <label for="almacen-operation-form-field-11">Costo unitario <span class="resource-form-optional">(opcional)</span></label>
           <input id="almacen-operation-form-field-11"
             class="admin-input"
             type="number"
@@ -254,7 +254,7 @@
             }
           </select>
         </div>
-        <div class="warehouse-form-section admin-field-span-2">
+        <div class="resource-form-section admin-field-span-2">
           <span>Trazabilidad</span>
         </div>
 
@@ -265,7 +265,7 @@
             @if (selectedConfigureProduct()?.requiereLote) {
               <span aria-hidden="true">*</span>
             } @else {
-              <span class="warehouse-optional">(opcional)</span>
+              <span class="resource-form-optional">(opcional)</span>
             }
           </label>
           <input id="almacen-operation-form-field-15"
@@ -285,7 +285,7 @@
             @if (selectedConfigureProduct()?.controlaVencimiento) {
               <span aria-hidden="true">*</span>
             } @else {
-              <span class="warehouse-optional">(opcional)</span>
+              <span class="resource-form-optional">(opcional)</span>
             }
           </label>
           <input id="almacen-operation-form-field-16"
@@ -302,73 +302,17 @@
         </div>
         }
 
-        <div class="admin-field admin-field-span-2 warehouse-file-field">
-          <label for="warehouseSupportFile">Documento de sustento <span class="warehouse-optional">(opcional)</span></label>
-          <input
-            #supportFileInput
-            id="warehouseSupportFile"
-            class="warehouse-file-input-sr"
-            type="file"
-            accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.jpg,.jpeg,.png,.webp"
-            [disabled]="!canSelectSupportFile()"
-            (change)="onConfigureSupportFile($event)"
-          />
-          <div
-            class="warehouse-upload-zone"
-            [class.warehouse-upload-zone--active]="supportDragActive()"
-            [class.warehouse-upload-zone--disabled]="!canSelectSupportFile()"
-            [class.warehouse-upload-zone--selected]="configureSupportFile()"
-            (dragover)="onSupportDragOver($event)"
-            (dragleave)="onSupportDragLeave($event)"
-            (drop)="onSupportDrop($event)"
-          >
-            @if (supportPhase() === 'upload' || supportPhase() === 'register') {
-              <span class="loading loading-spinner loading-md text-primary" role="status" aria-label="Procesando documento"></span>
-              <div class="warehouse-upload-content">
-                <strong>{{ supportPhase() === 'upload' ? 'Cargando documento...' : 'Registrando entrada...' }}</strong>
-                <small>No cierres esta ventana hasta finalizar.</small>
-              </div>
-            } @else if (configureSupportFile(); as file) {
-              <div class="warehouse-upload-icon warehouse-upload-icon--success">
-                <fa-icon [icon]="supportSelectedIcon" />
-              </div>
-              <div class="warehouse-upload-content">
-                <strong [title]="file.name">{{ file.name }}</strong>
-                <small>{{ supportFileSize(file.size) }} · Documento listo para adjuntar</small>
-              </div>
-              <button
-                type="button"
-                class="btn btn-ghost btn-circle btn-sm warehouse-upload-remove"
-                aria-label="Quitar documento"
-                title="Quitar documento"
-                [disabled]="saving()"
-                (click)="clearConfigureSupportFile(supportFileInput)"
-              ><fa-icon [icon]="supportRemoveIcon" /></button>
-            } @else {
-              <div class="warehouse-upload-icon"><fa-icon [icon]="supportFileIcon" /></div>
-              <div class="warehouse-upload-content">
-                <strong>Arrastra tu documento aquí</strong>
-                <small>Factura, guía, acta u otro sustento de la entrada inicial.</small>
-                <span>PDF, Word, Excel, CSV o imágenes · Máximo 10 MB</span>
-              </div>
-              <button
-                type="button"
-                class="btn btn-outline btn-primary btn-sm warehouse-upload-browse"
-                [disabled]="!canSelectSupportFile()"
-                (click)="supportFileInput.click()"
-              >Seleccionar archivo</button>
-            }
-          </div>
-          @if (!canSelectSupportFile() && !saving()) {
-            <small class="warehouse-upload-hint">Disponible cuando el stock inicial sea mayor que cero.</small>
-          }
-          @if (supportFileError()) {
-            <p class="warehouse-file-error" role="alert">{{ supportFileError() }}</p>
-          }
+        <div class="admin-field admin-field-span-2">
+          <label>Documento de sustento (opcional)</label>
+          <app-e3-file-dropzone title="Adjuntar documento" [files]="configureSupportFiles()"
+            [multiple]="false" [maxFiles]="1" [maxSizeMb]="10"
+            [disabled]="!canSelectSupportFile()" [uploading]="saving()"
+            (filesChange)="onConfigureSupportFiles($event)" (invalid)="supportFileError.set($event)" />
+          @if (supportFileError(); as error) { <div class="admin-inline-error" role="alert">{{ error }}</div> }
         </div>
 
         <div class="admin-field admin-field-span-2">
-          <label for="almacen-operation-form-field-17">Observaciones <span class="warehouse-optional">(opcional)</span></label>
+          <label for="almacen-operation-form-field-17">Observaciones <span class="resource-form-optional">(opcional)</span></label>
           <textarea id="almacen-operation-form-field-17"
             class="admin-textarea"
             rows="3"
@@ -400,7 +344,7 @@
         </section>
 
         <div class="admin-form-grid warehouse-movement-fields">
-          <div class="warehouse-form-section admin-field-span-2"><span>Origen y motivo</span></div>
+          <div class="resource-form-section admin-field-span-2"><span>Origen y motivo</span></div>
           <div class="admin-field">
             <label for="warehouse-movement-uot">UOT del movimiento</label>
             @if (movementWarehouseLocked()) {
@@ -437,10 +381,6 @@
               }
             </select>
             <app-form-error [control]="movementForm.controls.tipo" fieldLabel="El motivo" />
-          </div>
-          <div class="admin-field">
-            <label for="warehouse-movement-doc">Documento de referencia <span class="warehouse-optional">(opcional)</span></label>
-            <input id="warehouse-movement-doc" class="admin-input" maxlength="120" formControlName="documentoReferencia" placeholder="Factura, guía, acta o referencia" />
           </div>
           <div class="admin-field admin-field-span-2">
             <label for="warehouse-movement-notes">Observaciones (opcional)</label>
@@ -494,7 +434,7 @@
                   <app-form-error [control]="line.get('cantidad')" fieldLabel="La cantidad" />
                 </div>
                 <div class="admin-field warehouse-line-cost">
-                  <label for="almacen-operation-form-field-20">Costo unitario <span class="warehouse-optional">(opcional)</span></label>
+                  <label for="almacen-operation-form-field-20">Costo unitario <span class="resource-form-optional">(opcional)</span></label>
                   <input id="almacen-operation-form-field-20" class="admin-input" type="number" min="0" step="0.01" formControlName="costoUnitario" />
                 </div>
                 <div class="admin-field">
@@ -507,13 +447,13 @@
                 </div>
                 @if (movementProduct(index)?.requiereLote) {
                 <div class="admin-field warehouse-line-lot">
-                  <label for="almacen-operation-form-field-22">Lote <span class="warehouse-optional">{{ movementNature() === 'S' ? '(automático si se omite)' : '(obligatorio)' }}</span></label>
+                  <label for="almacen-operation-form-field-22">Lote <span class="resource-form-optional">{{ movementNature() === 'S' ? '(automático si se omite)' : '(obligatorio)' }}</span></label>
                   <input id="almacen-operation-form-field-22" class="admin-input" maxlength="80" formControlName="lote" placeholder="Código de lote" />
                 </div>
                 }
                 @if (movementProduct(index)?.controlaVencimiento) {
                 <div class="admin-field">
-                  <label for="almacen-operation-form-field-23">Vencimiento <span class="warehouse-optional">{{ movementNature() === 'E' ? '(obligatorio)' : '(automático)' }}</span></label>
+                  <label for="almacen-operation-form-field-23">Vencimiento <span class="resource-form-optional">{{ movementNature() === 'E' ? '(obligatorio)' : '(automático)' }}</span></label>
                   <input id="almacen-operation-form-field-23" class="admin-input" type="date" [min]="today" formControlName="fechaVencimiento" />
                 </div>
                 }

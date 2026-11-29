@@ -1,263 +1,93 @@
 <div class="desco-page">
-  <app-page-header
-    title="Detalle del producto"
-    subtitle="Catálogo compartido, imágenes, trazabilidad y precio comercial según UOT."
-    [icon]="pageIcon"
-  >
-    <div pageActions class="flex flex-wrap gap-2">
-      <a
-        class="admin-secondary-button"
-        [routerLink]="backRoute" [queryParams]="backParams"
-      >
+  <app-page-header title="Detalle del producto" [subtitle]="detail()?.nombre ?? null" [icon]="pageIcon">
+    <div pageActions class="resource-header-actions">
+      <a class="admin-icon-button" [routerLink]="backRoute" [queryParams]="backParams" title="Volver" aria-label="Volver">
         <fa-icon [icon]="backIcon" />
-        Volver
       </a>
-
-      <button
-        type="button"
-        class="admin-secondary-button"
-        [disabled]="loading()"
-        (click)="load()"
-      >
-        <fa-icon [icon]="refreshIcon" />
-        Actualizar
-      </button>
-
+      <app-button label="Actualizar" [icon]="refreshIcon" [iconOnly]="true" [disabled]="loading()" (pressed)="load()" />
       @if (detail(); as item) {
-        <button
-          *appPermission="'PRODUCTOS_EDITAR'"
-          type="button"
-          class="admin-secondary-button"
-          [disabled]="item.estado === false"
-          (click)="edit()"
-        >
-          <fa-icon [icon]="editIcon" />
-          Editar
-        </button>
-
-        <button
-          *appPermission="'PRODUCTOS_DESACTIVAR'"
-          type="button"
-          class="admin-secondary-button"
-          (click)="changeState()"
-        >
-          <fa-icon [icon]="stateIcon" />
-          {{ item.estado === false ? 'Reactivar' : 'Desactivar' }}
-        </button>
-
-        <button
-          *appPermission="'PRODUCTOS_PRECIO'"
-          type="button"
-          class="admin-primary-button"
-          [disabled]="item.estado === false || item.permiteVenta === false"
-          (click)="versionPrice()"
-        >
-          <fa-icon [icon]="priceIcon" />
-          Modificar precio UOT
-        </button>
+        <app-button *appPermission="'PRODUCTOS_EDITAR'" label="Editar producto" [icon]="editIcon" [iconOnly]="true"
+          [disabled]="item.estado === false || loading()" (pressed)="edit()" />
+        <app-button *appPermission="'PRODUCTOS_DESACTIVAR'" [label]="item.estado === false ? 'Reactivar producto' : 'Desactivar producto'"
+          [icon]="stateIcon" [iconOnly]="true" [disabled]="loading()" (pressed)="changeState()" />
+        <app-button *appPermission="'PRODUCTOS_PRECIO'" label="Modificar precio UOT" [icon]="priceIcon" [iconOnly]="true" tone="primary"
+          [disabled]="item.estado === false || item.permiteVenta === false || loading()" (pressed)="versionPrice()" />
       }
     </div>
   </app-page-header>
 
   @if (loading()) {
-    <app-loading-state
-      title="Cargando producto"
-      message="Consultando información comercial e imágenes."
-    />
+    <app-loading-state title="Cargando producto" variant="detail" />
   } @else if (errorMessage()) {
-    <app-error-state
-      [message]="errorMessage() || 'No fue posible consultar el producto.'"
-      (retry)="load()"
-    />
+    <app-error-state [message]="errorMessage() || 'No fue posible consultar el producto.'" (retry)="load()" />
   } @else if (detail(); as item) {
-    <section class="resource-hero-grid">
-      <div class="resource-media-column">
-        <article class="admin-surface resource-hero-image">
-          <app-resource-image
-            variant="hero"
-            [fileId]="item.archivoPrincipalId"
-            [imageUrl]="item.imagenPrincipalUrl"
-            [alt]="item.nombre || 'Producto'"
-          />
+    <section class="resource-detail-layout">
+      <div class="resource-detail-media">
+        <article class="admin-surface resource-detail-image">
+          <app-resource-image variant="hero" [fileId]="item.archivoPrincipalId" [imageUrl]="item.imagenPrincipalUrl" [alt]="item.nombre || 'Producto'" />
         </article>
-
         <app-local-file-panel
-          class="resource-inline-file-panel"
-          [uotId]="item.uotId || targetUotId()"
-          linkType="PRODUCTO"
-          [linkId]="item.productoId || productId"
-          [fileIds]="imageIds()"
-          title="Imágenes del producto"
-          category="PRODUCTO_IMAGEN"
-          accept="image/*"
-          [forcePrincipal]="true"
-          [canUpload]="canUploadImages()"
-          (changed)="load()"
-        />
+          [uotId]="item.uotId || targetUotId()" linkType="PRODUCTO" [linkId]="item.productoId || productId"
+          [fileIds]="imageIds()" title="Imágenes del producto" category="PRODUCTO_IMAGEN" accept="image/*"
+          [forcePrincipal]="true" [canUpload]="canUploadImages()" (changed)="load()" />
       </div>
-
-      <article class="admin-surface resource-summary-card">
-        <header>
-          <div>
-            <p>Identificación</p>
-            <h2>{{ item.nombre || 'Producto sin nombre' }}</h2>
+      <div class="resource-detail-media">
+        <app-detail-card title="Datos del producto" [icon]="pageIcon">
+          <div detailActions>
+            <app-status-badge [label]="item.estado === false ? 'Inactivo' : 'Activo'" [tone]="item.estado === false ? 'neutral' : 'success'" />
           </div>
-
-          <span
-            class="resource-state"
-            [class.resource-state--ok]="item.estado !== false"
-            [class.resource-state--muted]="item.estado === false"
-          >
-            {{ item.estado === false ? 'Inactivo' : 'Activo' }}
-          </span>
-        </header>
-
-        <dl class="resource-data-grid">
-          <div>
-            <dt>UOT</dt>
-            <dd>{{ item.uotNombre || '—' }}</dd>
-          </div>
-
-          <div>
-            <dt>Categoría</dt>
-            <dd>{{ item.categoriaNombre || item.categoriaCodigo || '—' }}</dd>
-          </div>
-
-          <div>
-            <dt>Unidad</dt>
-            <dd>{{ item.unidadMedidaNombre || item.unidadMedidaCodigo || '—' }}</dd>
-          </div>
-
-          <div>
-            <dt>Control por lote</dt>
-            <dd>{{ item.requiereLote ? 'Sí' : 'No' }}</dd>
-          </div>
-
-          <div>
-            <dt>Vencimiento</dt>
-            <dd>{{ item.controlaVencimiento ? 'Controlado' : 'No controlado' }}</dd>
-          </div>
-
-          <div>
-            <dt>Precio de venta UOT</dt>
-            <dd>
-              @if (item.permiteVenta === false) {
-                Uso operativo (no vendible)
-              } @else if (item.precioVigente != null) {
-                {{ item.moneda || 'PEN' }}
-                {{ item.precioVigente | number:'1.2-2' }}
-              } @else {
-                Sin precio vigente
-              }
-            </dd>
-          </div>
-
-          <div>
-            <dt>Versión de precio</dt>
-            <dd>{{ item.precioVersion || '—' }}</dd>
-          </div>
-
-          <div class="resource-data-wide">
-            <dt>Descripción</dt>
-            <dd>{{ item.descripcion || '—' }}</dd>
-          </div>
-        </dl>
-      </article>
+          <app-detail-grid>
+            <app-detail-field label="Código" [value]="item.codigo" />
+            <app-detail-field label="Nombre" [value]="item.nombre" />
+            <app-detail-field label="UOT" [value]="item.uotNombre" />
+            <app-detail-field label="Categoría" [value]="item.categoriaNombre || item.categoriaCodigo" />
+            <app-detail-field label="Unidad" [value]="item.unidadMedidaNombre || item.unidadMedidaCodigo" />
+            <app-detail-field label="Control por lote" [value]="item.requiereLote ? 'Sí' : 'No'" />
+            <app-detail-field label="Vencimiento" [value]="item.controlaVencimiento ? 'Controlado' : 'No controlado'" />
+            <app-detail-field label="Descripción" [value]="item.descripcion" class="resource-detail-full" />
+          </app-detail-grid>
+        </app-detail-card>
+        <app-detail-card title="Precio comercial" [icon]="priceIcon">
+          <app-detail-grid>
+            <app-detail-field label="Precio de venta UOT" [projected]="true">
+              @if (item.permiteVenta === false) { Uso operativo (no vendible) }
+              @else if (item.precioVigente != null) { {{ item.moneda || 'PEN' }} {{ item.precioVigente | number:'1.2-2' }} }
+              @else { Sin precio vigente }
+            </app-detail-field>
+            <app-detail-field label="Versión de precio" [value]="item.precioVersion || '—'" />
+          </app-detail-grid>
+        </app-detail-card>
+      </div>
     </section>
 
-    <section
-      *appPermission="'PRODUCTOS_PRECIO_HISTORIAL'"
-      class="resource-detail-columns resource-detail-columns--single"
-    >
-      <article class="admin-surface resource-list-card">
-        <header>
-          <div>
-            <p>Historial</p>
-            <h2>Versiones de precio</h2>
-          </div>
-
-          <button
-            type="button"
-            class="admin-secondary-button admin-secondary-button--small"
-            [disabled]="historyLoading()"
-            (click)="loadHistory()"
-          >
-            <fa-icon [icon]="historyIcon" />
-            Actualizar
-          </button>
-        </header>
-
+    <section *appPermission="'PRODUCTOS_PRECIO_HISTORIAL'" class="resource-section-stack">
+      <app-detail-card title="Versiones de precio" [icon]="historyIcon">
+        <div detailActions>
+          <app-button label="Actualizar historial" [icon]="refreshIcon" [iconOnly]="true" [disabled]="historyLoading()" (pressed)="loadHistory()" />
+        </div>
         @if (historyError()) {
-          <app-error-state
-            [message]="historyError() || 'No se pudo consultar el historial.'"
-            (retry)="loadHistory()"
-          />
-        } @else if (history().length === 0) {
-          <app-empty-state
-            title="Sin historial"
-            message="No existen versiones de precio para esta UOT."
-          />
+          <app-error-state [message]="historyError() || 'No se pudo consultar el historial.'" (retry)="loadHistory()" />
         } @else {
-          <div class="resource-scroll-panel resource-history-table">
-            <div class="admin-table-wrap">
-              <table class="admin-table">
-                <thead>
-                  <tr>
-                    <th>Versión</th>
-                    <th>Costo referencial histórico</th>
-                    <th>Precio venta</th>
-                    <th>Moneda</th>
-                    <th>Desde</th>
-                    <th>Hasta</th>
-                    <th>Estado</th>
-                    <th>Usuario</th>
-                    <th>Acción</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  @for (price of history(); track price.productoPrecioId) {
-                    <tr>
-                      <td>{{ price.version }}</td>
-                      <td>{{ price.precioInicial | number:'1.2-2' }}</td>
-                      <td><strong>{{ price.precioVenta | number:'1.2-2' }}</strong></td>
-                      <td>{{ price.moneda }}</td>
-                      <td>{{ price.fechaDesde | resourceDate:'dd/MM/yyyy HH:mm'}}</td>
-                      <td>
-                        {{ price.fechaHasta ? (price.fechaHasta | resourceDate:'dd/MM/yyyy HH:mm') : '—'}}
-                      </td>
-                      <td>
-                        <span
-                          class="resource-price-state"
-                          [class.resource-price-state--ok]="price.vigente"
-                          [class.resource-price-state--muted]="!price.vigente"
-                        >
-                          {{ price.vigente ? 'Vigente' : 'Histórico' }}
-                        </span>
-                      </td>
-                      <td>{{ price.nombreUsuario || 'Sistema' }}</td>
-                      <td>
-                        @if (!price.vigente) {
-                          <button
-                            *appPermission="'PRODUCTOS_PRECIO'"
-                            type="button"
-                            class="admin-icon-button"
-                            [disabled]="actionLoadingId() !== null || item.estado === false"
-                            title="Reactivar como nueva versión"
-                            (click)="reactivate(price)"
-                          >
-                            <fa-icon [icon]="reactivateIcon" />
-                          </button>
-                        }
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <ng-template #priceRow let-price>
+            <td>{{ price.version }}</td>
+            <td class="text-right">{{ price.precioInicial | number:'1.2-2' }}</td>
+            <td class="text-right"><strong>{{ price.precioVenta | number:'1.2-2' }}</strong></td>
+            <td>{{ price.moneda }}</td>
+            <td>{{ price.fechaDesde | resourceDate:'dd/MM/yyyy HH:mm' }}</td>
+            <td>{{ price.fechaHasta ? (price.fechaHasta | resourceDate:'dd/MM/yyyy HH:mm') : '—' }}</td>
+            <td><app-status-badge [label]="price.vigente ? 'Vigente' : 'Histórico'" [tone]="price.vigente ? 'success' : 'neutral'" /></td>
+            <td>{{ price.nombreUsuario || 'Sistema' }}</td>
+            <td class="text-right">
+              @if (!price.vigente) {
+                <app-button *appPermission="'PRODUCTOS_PRECIO'" label="Reactivar como nueva versión" [icon]="reactivateIcon" [iconOnly]="true"
+                  [disabled]="actionLoadingId() !== null || item.estado === false" (pressed)="reactivate(price)" />
+              }
+            </td>
+          </ng-template>
+          <app-data-table [columns]="priceColumns" [rows]="history()" [rowTemplate]="priceRow" appearance="admin" density="compact"
+            [loading]="historyLoading()" trackByKey="productoPrecioId" emptyMessage="No existen versiones de precio para esta UOT." />
         }
-      </article>
+      </app-detail-card>
     </section>
   }
 </div>

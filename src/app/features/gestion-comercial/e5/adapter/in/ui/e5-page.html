@@ -17,6 +17,15 @@
     <div><small>Neto a socios</small><strong>{{b.netoAprobado??0 | currency:'PEN'}}</strong></div>
     <div><small>Pagado a socios</small><strong>{{b.pagado??0 | currency:'PEN'}}</strong></div>
    </div>
+   @if(gastosSinVenta().socios>0){
+    <div class="admin-inline-error" role="status">
+     {{gastosSinVenta().socios}} {{gastosSinVenta().socios===1?'socio tiene':'socios tienen'}} gastos sin venta confirmada
+     ({{gastosSinVenta().importe | currency:'PEN':'S/ ':'1.2-2'}}). Revisa las recepciones; si no hay ventas, la cuota requiere regularización.
+    </div>
+    @if(canViewRecepciones()){
+     <div class="e5-head"><a class="admin-secondary-button" [routerLink]="['/gestion-comercial/campanias',campaignId]" [queryParams]="{tab:'venta',recepcion:'pendiente'}">Revisar recepciones</a></div>
+    }
+   }
   }
  </section>
  @if(campaignId){
@@ -57,6 +66,7 @@
    <div class="e5-head"><h2>Gastos de campaña</h2>
     @if(can('GASTOS_CREAR')){<button type="button" class="admin-primary-button" [disabled]="busy()||frozen()" (click)="nuevoGasto()"><fa-icon [icon]="icons.add" /> Agregar gasto</button>}
    </div>
+   @if(!frozen()){<p class="e5-muted">Distribuye los gastos entre vendedores con ventas confirmadas. Revisa y aprueba las cuotas antes de liquidar.</p>}
    @if(frozen()&&!tablero()?.cerrada){<p class="e5-readonly">{{tablero()?.estado==='ACTIVA'?'Gastos bloqueados por pagos registrados.':tablero()?.estado==='PLANIFICACION'?'Activa la campaña para registrar gastos.':'No se pueden registrar gastos en este estado.'}}</p>}
    @if(tablero()?.cerrada){<p class="e5-readonly">Expediente financiero cerrado automáticamente.</p>}
    <div class="admin-table-wrap e5-scroll"><table class="admin-table desco-data-table"><thead><tr><th>Concepto</th><th>Importe</th><th>Regla</th><th>Estado</th><th>Socios</th><th>Acciones</th></tr></thead><tbody>
@@ -70,7 +80,7 @@
       <button type="button" class="admin-icon-button" title="Ver reparto" aria-label="Ver reparto" (click)="gastoId=g.gastoId!;chooseGasto()"><fa-icon [icon]="icons.view" /></button>
       @if(!frozen() && (g.estado==='REGISTRADO'||g.estado==='APROBADO') && can('GASTOS_EDITAR')){<button type="button" class="admin-icon-button" title="Editar gasto" aria-label="Editar gasto" (click)="editarGasto(g.gastoId!)"><fa-icon [icon]="icons.edit" /></button>}
       @if(!frozen() && (g.estado==='REGISTRADO'||g.estado==='APROBADO') && can('GASTOS_RETIRAR')){<button type="button" class="admin-icon-button e5-danger-button" title="Anular gasto" aria-label="Anular gasto" (click)="anularGasto(g.gastoId!)"><fa-icon [icon]="icons.remove" /></button>}
-      @if(g.estado==='REGISTRADO' && !g.repartoId && can('GASTOS_CREAR') && !frozen()){<button type="button" class="admin-icon-button" title="Distribuir gasto" aria-label="Distribuir gasto" [disabled]="busy()" (click)="gastoId=g.gastoId!;repartir()"><fa-icon [icon]="icons.calculate" /></button>}
+      @if(g.estado==='REGISTRADO' && (!g.repartoId || g.repartoEstado==='PROPUESTO' || g.repartoEstado==='RECTIFICADO') && can('GASTOS_CREAR') && !frozen()){<button type="button" class="admin-icon-button" [title]="g.repartoEstado==='PROPUESTO'?'Recalcular reparto':'Distribuir gasto'" [attr.aria-label]="g.repartoEstado==='PROPUESTO'?'Recalcular reparto':'Distribuir gasto'" [disabled]="busy()" (click)="gastoId=g.gastoId!;repartir()"><fa-icon [icon]="icons.calculate" /></button>}
       @if(g.repartoEstado==='PROPUESTO' && can('GASTOS_APROBAR') && !frozen()){<button type="button" class="admin-icon-button" title="Aprobar reparto" aria-label="Aprobar reparto" [disabled]="busy()" (click)="gastoId=g.gastoId!;aprobarReparto()"><fa-icon [icon]="icons.approve" /></button>}
      </div></td>
     </tr>}@empty{<tr><td colspan="6" class="e5-empty">Sin gastos registrados.</td></tr>}
@@ -133,15 +143,19 @@
  @if(tab()==='cobros' && canViewCobros()){
   <section class="admin-surface e5-panel">
    <div class="e5-head"><div><h2>Cobros del comprador</h2><small class="e5-muted">{{compradorNombre()}}</small></div>
-    @if(can('COBROS_CREAR')){<button type="button" class="admin-primary-button" [disabled]="busy()||tablero()?.cerrada||saldoRegistrable()<=0" (click)="nuevoCobro()"><fa-icon [icon]="icons.add" /> Registrar cobro</button>}
+    @if(can('COBROS_CREAR')){<button type="button" class="admin-primary-button" [disabled]="busy()||cargandoCobros()||!tablero()||tablero()?.cerrada||!resumenCobros()||saldoRegistrable()<=0" (click)="nuevoCobro()"><fa-icon [icon]="icons.add" /> Registrar cobro</button>}
    </div>
    <div class="e5-metrics">
-    <div><small>Venta al comprador</small><strong>{{cobros()?.ventaComprador??0 | currency:'PEN'}}</strong></div>
-    <div><small>Total cobrado</small><strong>{{cobros()?.cobrado??0 | currency:'PEN'}}</strong></div>
-    <div><small>Saldo por cobrar</small><strong>{{cobros()?.saldoComprador??0 | currency:'PEN'}}</strong></div>
-    <div><small>Disponible para registrar</small><strong>{{saldoRegistrable()|currency:'PEN'}}</strong></div>
+    <div><small>Ventas confirmadas</small><strong>{{resumenCobros()?.ventaConfirmada | currency:'PEN'}}</strong></div>
+    <div><small>Cobros confirmados</small><strong>{{resumenCobros()?.cobradoConfirmado | currency:'PEN'}}</strong></div>
+    <div><small>Por confirmar</small><strong>{{resumenCobros()?.pendienteConfirmar | currency:'PEN'}}</strong></div>
+    <div><small>Saldo por cobrar</small><strong>{{resumenCobros()?.saldoPorCobrar | currency:'PEN'}}</strong></div>
+    <div><small>Disponible para registrar</small><strong>{{resumenCobros()?.saldoRegistrable | currency:'PEN'}}</strong></div>
    </div>
-   @if(cobros() && saldoRegistrable()<=0){<p class="e5-muted" role="status">{{(cobros()?.ventaComprador??0)<=0?'Sin ventas confirmadas.':'Saldo totalmente registrado.'}}</p>}
+   @if(cargandoCobros()){<p class="e5-muted" role="status">Actualizando cobros…</p>}
+   @else if(resumenCobros();as r){
+    <p class="e5-muted" role="status">{{r.ventaConfirmada<=0?'Sin ventas confirmadas.':r.saldoRegistrable>0?'Puedes registrar abonos sucesivos según las ventas confirmadas.':r.pendienteConfirmar>0?'Confirma los cobros registrados para disponer de los fondos.':'Todas las ventas confirmadas han sido cobradas. Las nuevas recepciones confirmadas podrán generar otro cobro.'}}</p>
+   }
    <div class="admin-table-wrap e5-scroll"><table class="admin-table desco-data-table"><thead><tr><th>Fecha</th><th>Método</th><th>Referencia</th><th>Importe</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
     @for(m of cobrosDetalle()?.movimientos??[];track m.cobroId){<tr>
      <td>{{m.fecha?(m.fecha | date:'dd/MM/yyyy HH:mm'):'—'}}</td><td>{{m.medioPago}}</td><td>{{m.numeroOperacion??'—'}}</td>
@@ -192,7 +206,7 @@
   <p class="e5-muted">Selecciona los socios que asumirán el gasto e indica cuánto se cobrará a cada uno. El importe debe coincidir exactamente.</p>
   <div class="e5-manual-list">
    @for(s of tablero()?.socios??[];track s.participacionId){
-    @if(s.participacionId && (s.kilogramos??0)>0){
+    @if(s.participacionId && (s.kilogramos??0)>0 && (s.ventaEfectiva??0)>0){
      <label class="e5-manual-row"><span><input type="checkbox" [checked]="seleccionadoManual(s.participacionId)"
        (change)="seleccionarManual(s.participacionId,$any($event.target).checked)" /> {{s.socio}}</span>
       <input class="admin-input" type="number" step="0.01" min="0" [disabled]="!seleccionadoManual(s.participacionId)"

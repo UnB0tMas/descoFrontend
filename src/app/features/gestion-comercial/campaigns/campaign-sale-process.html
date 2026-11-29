@@ -42,7 +42,7 @@
             <td><strong>{{s.socioNombre}}</strong><small>{{s.documento}}</small></td>
             <td>{{s.asignadas}}</td><td>{{s.devueltas}} / {{s.asignadas}}</td>
             <td>{{s.pesoBrutoKg | number:'1.2-3'}} kg</td><td>{{s.pesoNetoKg | number:'1.2-3'}} kg</td>
-            <td>{{s.recepcionConfirmada ? 'Confirmada' : s.devueltas === s.asignadas ? 'Por confirmar' : 'En recepción'}}</td>
+            <td><span class="admin-status" [class.admin-status--active]="s.recepcionConfirmada" [class.admin-status--warning]="!s.recepcionConfirmada">{{receptionLabel(s)}}</span></td>
             <td><button type="button" class="admin-secondary-button" (click)="details(s)">
               <fa-icon [icon]="detailIcon" /> Detalles</button></td>
           </tr>}</tbody>
@@ -52,7 +52,7 @@
           <app-record-card><article class="sale-partner-card"><div><h3>{{s.socioNombre}}</h3><small>{{s.documento}}</small></div>
             <div class="sale-partner-facts"><span>{{s.devueltas}} de {{s.asignadas}} jabas recibidas</span>
               <strong>{{s.pesoBrutoKg | number:'1.2-3'}} kg bruto · {{s.pesoNetoKg | number:'1.2-3'}} kg neto</strong>
-              <span>{{s.recepcionConfirmada ? 'Confirmada' : s.devueltas === s.asignadas ? 'Por confirmar' : 'En recepción'}}</span></div>
+              <span><span class="admin-status" [class.admin-status--active]="s.recepcionConfirmada" [class.admin-status--warning]="!s.recepcionConfirmada">{{receptionLabel(s)}}</span></span></div>
             <button type="button" class="admin-secondary-button" (click)="details(s)"><fa-icon [icon]="detailIcon" /> Detalles</button>
           </article></app-record-card>
         }</div>

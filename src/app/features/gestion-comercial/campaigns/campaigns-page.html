@@ -309,13 +309,19 @@
                 <div><span>Registradas</span><strong>{{totalReceived()}}</strong></div>
                 <div><span>Pendientes</span><strong>{{totalAssigned()-totalReceived()}}</strong></div>
                 <div><span>Peso neto total</span><strong>{{totalNet() | number:'1.2-3'}} kg</strong></div>
+                <div><span>Recepciones por confirmar</span><strong>{{pendingConfirmations()}}</strong></div>
               </div>
+              @if(pendingConfirmations()>0){
+                <div class="campaign-section-header"><p>Hay {{pendingConfirmations()}} recepciones con pesajes completos que todavía no generan ventas.</p>
+                  <button type="button" class="admin-secondary-button" (click)="saleStatus.set('confirmar')">Ver por confirmar</button>
+                </div>
+              }
               <div class="campaign-sale-filters admin-toolbar">
                 <label class="admin-field"><span>Buscar socio</span><input type="search" class="admin-input" placeholder="Nombre o documento"
                   [value]="saleSearch()" (input)="saleSearch.set($any($event.target).value)" /></label>
                 <label class="admin-field"><span>Recepción</span><select class="admin-select" [value]="saleStatus()"
                   (change)="saleStatus.set($any($event.target).value)">
-                    <option value="todos">Todos</option><option value="pendientes">Pendientes</option><option value="completos">Registradas completas</option>
+                    <option value="todos">Todos</option><option value="pendientes">Sin confirmar</option><option value="confirmar">Por confirmar</option><option value="completos">Confirmadas</option>
                   </select></label>
               </div>
               @if (!saleParticipants().length) { <app-empty-state title="Sin socios para mostrar" message="Revise la búsqueda o incorpore participantes." /> }
@@ -325,10 +331,11 @@
                   <tr><td><div class="admin-entity"><span class="admin-entity-icon"><fa-icon [icon]="usersIcon" /></span>
                     <div><strong>{{s.socioNombre}}</strong><span>{{s.documento}}</span></div></div></td>
                     <td>{{s.devueltas}} / {{s.asignadas}}</td><td>{{s.pesoNetoKg | number:'1.2-3'}} kg</td>
-                    <td><span class="admin-status" [class.admin-status--active]="s.estadoJabas==='DEVUELTA'"
-                      [class.admin-status--warning]="s.estadoJabas==='PENDIENTE_RECOJO'">{{saleStatusLabel(s)}}</span></td>
-                    <td><div class="admin-row-actions"><button type="button" class="admin-icon-button" (click)="selectSalePartner(s)"
-                      [title]="s.devueltas >= s.asignadas ? 'Ver pesajes' : 'Registrar pesajes'" [attr.aria-label]="(s.devueltas >= s.asignadas ? 'Ver pesajes de ' : 'Registrar pesajes de ') + s.socioNombre"><fa-icon [icon]="scaleIcon" /></button></div></td>
+                    <td><span class="admin-status" [class.admin-status--active]="s.recepcionConfirmada"
+                      [class.admin-status--warning]="!s.recepcionConfirmada">{{saleStatusLabel(s)}}</span></td>
+                    <td><div class="admin-row-actions"><button type="button" class="admin-secondary-button" (click)="selectSalePartner(s)"
+                      [attr.aria-label]="(s.recepcionConfirmada ? 'Ver recepción de ' : s.devueltas >= s.asignadas ? 'Revisar recepción de ' : 'Registrar pesajes de ') + s.socioNombre"><fa-icon [icon]="scaleIcon" />
+                      {{s.recepcionConfirmada ? 'Ver recepción' : s.asignadas>0 && s.devueltas>=s.asignadas ? 'Revisar y confirmar' : 'Registrar pesajes'}}</button></div></td>
                   </tr>
                 }</tbody>
               </table></div> }

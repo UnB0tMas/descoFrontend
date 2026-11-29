@@ -1,6 +1,9 @@
+import { AppButtonComponent } from '../../../../../../../../shared/actions/app-button/app-button';
+import { DescoTab, TabsComponent } from '../../../../../../../../shared/navigation/tabs/tabs';
+import { DetailCardComponent } from '../../../../../../../../shared/data-display/detail-card/detail-card';
 import { ResourceDatePipe } from '../../../../../../../../shared/formatting/resource-date.pipe';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -14,6 +17,7 @@ import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import {
   faArrowRightArrowLeft,
   faBoxOpen,
+  faClipboardList,
   faBoxesStacked,
   faBookOpen,
   faArrowLeft,
@@ -55,11 +59,12 @@ import {
 } from '../almacen-operation-form/almacen-operation-form';
 
 type WarehouseTab = 'warehouses' | 'stock' | 'kardex';
+type WarehouseHeaderContext = WarehouseTab | 'restoring' | 'detail-products' | 'detail-kardex';
 
 @Component({
   selector: 'app-almacenes-list-page',
   standalone: true,
-  imports: [
+  imports: [AppButtonComponent, 
     ResourceDatePipe,
     DecimalPipe,
     FaIconComponent,
@@ -71,6 +76,8 @@ type WarehouseTab = 'warehouses' | 'stock' | 'kardex';
     PaginatorComponent,
     ListViewSwitchComponent,
     RecordCardComponent,
+    TabsComponent,
+    DetailCardComponent,
     ResourceImageComponent,
     PageHeaderComponent,
     AlmacenOperationFormComponent,
@@ -89,6 +96,7 @@ export class AlmacenesListPage implements OnInit {
   readonly settingsIcon=faSliders;readonly stateIcon=faPowerOff;
 
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly api = inject(ResourceApiService);
   private readonly permissions = inject(PermissionService);
   readonly uot = inject(UotContextStore);
@@ -123,7 +131,17 @@ export class AlmacenesListPage implements OnInit {
   readonly detailStockView = signal<ListViewMode>('cards');
   readonly stockView = signal<ListViewMode>('cards');
   private restoredWarehouse = false;
+  readonly restoringWarehouse = signal(Number(this.route.snapshot.queryParamMap.get('almacenId')) > 0);
   readonly detailProductId = signal<number | null>(null);
+
+  // La vista determina qué acciones existen; los permisos y la carga solo controlan su ejecución.
+  readonly headerContext = computed<WarehouseHeaderContext>(() => {
+    if (this.restoringWarehouse()) return 'restoring';
+    if (this.detailWarehouse()) {
+      return this.detailTab() === 'products' ? 'detail-products' : 'detail-kardex';
+    }
+    return this.activeTab();
+  });
 
   // Los cuatro listados comparten el paginador oficial de DESCO.
   readonly detailStockPage = signal(1);
@@ -140,6 +158,7 @@ export class AlmacenesListPage implements OnInit {
   readonly warehouseIcon = faWarehouse;
   readonly stockIcon = faBoxesStacked;
   readonly configureIcon = faBoxOpen;
+  readonly requestIcon = faClipboardList;
   readonly kardexIcon = faBookOpen;
   readonly addIcon = faPlus;
   readonly shareIcon = faShareNodes;
@@ -259,6 +278,39 @@ export class AlmacenesListPage implements OnInit {
       ? 'Reponer' : 'Disponible';
   }
 
+  warehouseTabs(): readonly DescoTab[] {
+    const tabs: DescoTab[] = [
+      { id: 'warehouses', label: 'Almacenes', icon: this.warehouseIcon },
+      { id: 'stock', label: 'Stock', icon: this.stockIcon },
+    ];
+    if (this.permissions.has('ALMACENES_KARDEX')) {
+      tabs.push({ id: 'kardex', label: 'Kardex', icon: this.kardexIcon });
+    }
+    return tabs;
+  }
+
+  detailTabs(): readonly DescoTab[] {
+    const tabs: DescoTab[] = [{ id: 'products', label: 'Productos y existencias', icon: this.stockIcon }];
+    if (this.permissions.has('ALMACENES_KARDEX')) {
+      tabs.push({ id: 'kardex', label: 'Historial Kardex', icon: this.kardexIcon });
+    }
+    return tabs;
+  }
+
+  onWarehouseTabChange(tab: string): void {
+    if (tab === 'warehouses' || tab === 'stock' || (tab === 'kardex' && this.permissions.has('ALMACENES_KARDEX'))) {
+      this.setTab(tab);
+    }
+  }
+
+  onDetailTabChange(tab: string): void {
+    if (tab === 'products' || tab === 'kardex') this.selectDetailTab(tab);
+  }
+
+  refreshView(): void {
+    this.refreshAfterOperation();
+  }
+
   ngOnInit(): void {
     this.unitFilter.set(this.uot.isGeneral() ? null : this.uot.selectedId());
     this.load();
@@ -285,7 +337,13 @@ export class AlmacenesListPage implements OnInit {
             this.restoredWarehouse = true;
             const warehouseId = Number(this.route.snapshot.queryParamMap.get('almacenId'));
             const restore = warehouses.find(item => item.almacenId === warehouseId);
-            if (warehouseId > 0 && restore) this.openWarehouseDetail(restore);
+            if (warehouseId > 0 && restore) {
+              this.openWarehouseDetail(restore);
+            } else if (warehouseId > 0) {
+              this.errorMessage.set('El almacén seleccionado no está disponible.');
+              void this.router.navigate([], { relativeTo: this.route, queryParams: { almacenId: null }, queryParamsHandling: 'merge', replaceUrl: true });
+            }
+            this.restoringWarehouse.set(false);
           }
           this.products.set(products);
           this.stock.set(stock);
@@ -300,6 +358,7 @@ export class AlmacenesListPage implements OnInit {
 
   setTab(tab: WarehouseTab): void {
     this.activeTab.set(tab);
+    if (tab === 'kardex') this.loadKardex();
   }
 
   onUnitChange(value: string): void {
@@ -345,7 +404,22 @@ export class AlmacenesListPage implements OnInit {
     return false;
   }
 
+  showWarehouseActions(): boolean {
+    return this.headerContext() === 'warehouses' && !this.loading();
+  }
+
+  openProductRequests(): void {
+    if (!this.showWarehouseActions() || !this.permissions.has('RECURSOS_LISTAR')) return;
+    void this.router.navigate(['/recursos/programacion-productos']);
+  }
+
+  openStockOperations(): void {
+    if (!this.showWarehouseActions()) return;
+    void this.router.navigate(['/recursos/operaciones-stock']);
+  }
+
   async createWarehouse(): Promise<void> {
+    if (!this.showWarehouseActions() || !this.permissions.has('ALMACENES_CREAR')) return;
     const result = await this.form.openCreate(this.options(), this.queryUnitId());
     if (result.saved) this.load();
   }
@@ -356,20 +430,14 @@ export class AlmacenesListPage implements OnInit {
   }
 
   async configureProduct(warehouse: ResourceWarehouseResponse): Promise<void> {
+    if (this.headerContext() !== 'detail-products' || this.detailWarehouse()?.almacenId !== warehouse.almacenId
+      || !this.permissions.has('ALMACENES_MOVIMIENTO') || warehouse.estado === false || warehouse.permiteEntrada === false) return;
     const result = await this.form.openConfigure(
       warehouse,
       this.options(),
-      this.queryUnitId(),
+      this.detailUotId(),
     );
-    if (result.saved) {
-      if (this.detailWarehouse()) {
-        this.refreshAfterOperation();
-      } else {
-        this.activeTab.set('stock');
-        this.warehouseFilter.set(warehouse.almacenId ?? null);
-        this.load();
-      }
-    }
+    if (result.saved) this.refreshAfterOperation();
   }
 
   canManageDetail():boolean{return this.permissions.has('ALMACENES_MOVIMIENTO')&&this.detailUotId()===this.detailWarehouse()?.uotPropietariaId;}
@@ -405,15 +473,24 @@ export class AlmacenesListPage implements OnInit {
     }catch(error){this.detailError.set(mapOpenApiError(error).message);}
   }
 
+  showStockActions(): boolean {
+    const context = this.headerContext();
+    return context === 'stock' || context === 'detail-products';
+  }
+
   canMoveNature(nature: 'E' | 'S'): boolean {
     const currentId = this.detailWarehouse()?.almacenId ?? this.warehouseFilter();
     return this.warehouses().some((warehouse) =>
       (!currentId || warehouse.almacenId === currentId) && warehouse.estado !== false &&
-      (nature === 'E' ? warehouse.permiteEntrada !== false : warehouse.permiteSalida !== false)
+      (nature === 'E' ? warehouse.permiteEntrada !== false : warehouse.permiteSalida !== false) &&
+      (this.detailWarehouse() ? this.detailStock() : this.stock()).some(row =>
+        row.almacenId === warehouse.almacenId && row.estado !== false &&
+        (nature === 'E' || (row.stockDisponible ?? 0) > 0))
     );
   }
 
   async movement(nature: 'E' | 'S'): Promise<void> {
+    if (!this.showStockActions() || !this.permissions.has('ALMACENES_MOVIMIENTO') || !this.canMoveNature(nature)) return;
     const current = this.detailWarehouse();
     const warehouseId = current?.almacenId ?? this.warehouseFilter() ?? undefined;
     const preferredUnit = current ? this.detailUotId() : (this.queryUnitId()
@@ -422,9 +499,12 @@ export class AlmacenesListPage implements OnInit {
     if (result.saved) this.refreshAfterOperation();
   }
 
-  openWarehouseDetail(warehouse: ResourceWarehouseResponse): void {
+  openWarehouseDetail(warehouse: ResourceWarehouseResponse, tab: 'products' | 'kardex' = 'products'): void {
     if (!warehouse.almacenId) return;
     this.detailWarehouse.set(warehouse);
+    if (Number(this.route.snapshot.queryParamMap.get('almacenId')) !== warehouse.almacenId) {
+      void this.router.navigate([], { relativeTo: this.route, queryParams: { almacenId: warehouse.almacenId }, queryParamsHandling: 'merge', replaceUrl: true });
+    }
     this.warehouseFilter.set(warehouse.almacenId);
     this.productFilter.set(null);
     this.stockPage.set(1);
@@ -437,10 +517,18 @@ export class AlmacenesListPage implements OnInit {
     this.detailProductId.set(null);
     this.detailMovements.set([]);
     this.reloadDetailStock();
+    if (tab === 'kardex') this.selectDetailTab(tab);
   }
 
   closeWarehouseDetail(): void {
+    const wasDetail = !!this.detailWarehouse();
+    if (this.route.snapshot.queryParamMap.has('almacenId')) {
+      void this.router.navigate([], { relativeTo: this.route, queryParams: { almacenId: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    }
     this.detailWarehouse.set(null);
+    if (wasDetail) this.activeTab.set('warehouses');
+    this.warehouseFilter.set(null);
+    this.productFilter.set(null);
     this.detailStock.set([]);
     this.detailMovements.set([]);
     this.detailProductId.set(null);
@@ -506,7 +594,8 @@ export class AlmacenesListPage implements OnInit {
 
   async detailMovement(row: ResourceStockResponse, nature: 'E' | 'S'): Promise<void> {
     const warehouse = this.detailWarehouse();
-    if (!warehouse?.almacenId || !row.productoId) return;
+    if (!warehouse?.almacenId || !row.productoId || row.almacenId !== warehouse.almacenId || row.estado === false
+      || !this.showStockActions() || !this.permissions.has('ALMACENES_MOVIMIENTO')) return;
     if (nature === 'S' && (!warehouse.permiteSalida || (row.stockDisponible ?? 0) <= 0)) return;
     if (nature === 'E' && warehouse.permiteEntrada === false) return;
     const result = await this.form.openMovement(this.options(), this.detailUotId(), {
@@ -573,7 +662,7 @@ export class AlmacenesListPage implements OnInit {
 
   private options(): WarehouseOperationOptions {
     const detail = this.detailWarehouse();
-    const latest = detail?.almacenId && !this.detailLoading() && this.detailStock().length > 0
+    const latest = detail?.almacenId && !this.detailLoading()
       ? [
           ...this.stock().filter(row => row.almacenId !== detail.almacenId),
           ...this.detailStock(),

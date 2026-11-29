@@ -1,3 +1,4 @@
+import { AccessStore } from '../../../../../../core/access/access.store';
 import { HttpClient } from '@angular/common/http';
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { map, Observable, tap } from 'rxjs';
@@ -15,6 +16,7 @@ interface Response<T> { exitoso: boolean; mensaje: string; datos: T; }
 
 @Injectable({ providedIn: 'root' })
 export class ExcelReportService {
+  private readonly access = inject(AccessStore);
   private readonly http = inject(HttpClient);
   private readonly uot = inject(UotContextStore);
   private readonly files = inject(BrowserFileDownloadService);
@@ -44,8 +46,9 @@ export class ExcelReportService {
   }
   actualizar(): Observable<readonly ExcelJob[]> {
     const unidad = this.uot.selectedId();
+    const session = this.access.user()?.sesionPublicaId;
     return this.http.get<Response<ExcelJob[]>>(this.base + '/trabajos').pipe(
-      map(r => r.datos ?? []), tap(items => { if (this.uot.selectedId() === unidad) this.trabajos.set(items); }));
+      map(r => r.datos ?? []), tap(items => { if (session && this.access.user()?.sesionPublicaId === session && this.uot.selectedId() === unidad) this.trabajos.set(items); }));
   }
   private confirmarDescarga(id: number): Observable<unknown> {
     return this.http.post(this.base + '/trabajos/' + id + '/confirmar-descarga', {});

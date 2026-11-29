@@ -45,6 +45,13 @@ export class GestionProductivaParcelas implements OnInit, OnDestroy {
   @ViewChild(GpParcelaForm) private form!: GpParcelaForm;
   @ViewChild(ActionConfirmDialogComponent) private confirmDialog!:ActionConfirmDialogComponent;
   readonly predioId = Number(this.route.snapshot.paramMap.get('predioId'));
+  private readonly visitaOrigenId=Number(this.route.snapshot.queryParamMap.get('visitaOrigenId'));
+  readonly desdeVisita=Number.isSafeInteger(this.visitaOrigenId)&&this.visitaOrigenId>0;
+  readonly rutaRegreso=this.desdeVisita?['/gestion-tecnica/visitas',this.visitaOrigenId]:['/gestion-tecnica/gestion-productiva'];
+  readonly parametrosRegreso=this.desdeVisita?{origen:this.route.snapshot.queryParamMap.get('origenVisita')==='campo'?'campo':null,
+    salidaId:this.route.snapshot.queryParamMap.get('salidaId'),pagina:this.route.snapshot.queryParamMap.get('pagina'),
+    tamano:this.route.snapshot.queryParamMap.get('tamano'),buscar:this.route.snapshot.queryParamMap.get('buscar')}:null;
+
   readonly predioNombre = signal('Predio');
   readonly predioCodigo = signal('');
   readonly actuacionPermitida=signal(false);

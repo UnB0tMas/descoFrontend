@@ -10,7 +10,7 @@
     @if (partner(); as socio) {
       <section class="admin-surface sale-person-summary">
         <div class="sale-person-heading"><div><span class="sale-person-code">{{campaign.nombre}}</span><h2>{{socio.socioNombre}}</h2><p>{{socio.documento}}</p></div>
-          <span class="admin-status" [class.admin-status--active]="complete()">{{confirmed()?'Confirmada':complete()?'Por confirmar':'En recepción'}}</span></div>
+          <span class="admin-status" [class.admin-status--active]="confirmed()" [class.admin-status--warning]="!confirmed()">{{confirmed()?'Confirmada':complete()?'Por confirmar':'En recepción'}}</span></div>
         <div class="sale-person-metrics">
           <div><span>Jabas asignadas</span><strong>{{socio.asignadas}}</strong></div>
           <div><span>Registradas</span><strong>{{socio.devueltas}}</strong></div>
@@ -80,7 +80,7 @@
       }
       @if (complete()) {
         <section class="admin-surface sale-person-done">
-          <div><strong>{{confirmed() ? 'Entrega confirmada' : 'Pesajes completos'}}</strong>
+          <div><strong>{{confirmed() ? 'Recepción confirmada' : 'Recepción pendiente de confirmar'}}</strong>
             <span>{{socio.asignadas}} jabas registradas</span></div>
           @if (!confirmed() && campaign.vigente) {
             <button type="button" class="admin-primary-button" [disabled]="!canConfirm()" (click)="confirmDelivery()">Confirmar entrega</button>

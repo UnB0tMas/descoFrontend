@@ -11,6 +11,20 @@ export const salidasRoutes: Routes = [
       .then(m => m.OperativasListPage),
   },
   {
+    path: 'salidas/mis-solicitudes',
+    data: {breadcrumb: 'Mis solicitudes', module: 'SALIDAS', permission: 'SALIDAS_LISTAR'},
+    canActivate: [moduleAccessGuard, permissionGuard],
+    loadComponent: () => import('../visitas/adapter/in/ui/pages/mis-salidas/mis-salidas')
+      .then(m => m.MisSalidasTecnicasPage),
+  },
+  {
+    path: 'salidas/mis-solicitudes/:id/actividad',
+    data: {breadcrumb: 'Mi actividad', module: 'SALIDAS', permissions: ['SALIDAS_VER','VISITAS_VER']},
+    canActivate: [moduleAccessGuard, permissionGuard],
+    loadComponent: () => import('../visitas/adapter/in/ui/pages/mi-actividad/mi-actividad')
+      .then(m => m.MiActividadSalidaPage),
+  },
+  {
     path: 'salidas/historico',
     data: {breadcrumb: 'Histórico de salidas', module: 'SALIDAS', permission: 'SALIDAS_LISTAR'},
     canActivate: [moduleAccessGuard, permissionGuard],

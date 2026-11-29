@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, Output, ViewChild, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, Input, Output, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { EMPTY, forkJoin, from, concatMap, toArray, switchMap, finalize } from 'rxjs';
-import { faRoute } from '@fortawesome/free-solid-svg-icons';
+import { FaIconComponent } from '@fortawesome/angular-fontawesome';
+import { faRoute, faTrashCan, faUser, faBox, faScrewdriverWrench } from '@fortawesome/free-solid-svg-icons';
 import { UotContextStore } from '../../../../../../../../uot/state/uot-context.store';
+import { AppButtonComponent } from '../../../../../../../../../shared/actions/app-button/app-button';
 import { ModalShellComponent } from '../../../../../../../../../shared/feedback/modal-shell/modal-shell';
 import { LoadingStateComponent } from '../../../../../../../../../shared/data-display/loading-state/loading-state';
 import { ErrorStateComponent } from '../../../../../../../../../shared/data-display/error-state/error-state';
@@ -26,7 +28,7 @@ function localInput(value: string | undefined): string {
 
 @Component({
   selector: 'app-solicitud-salida-tecnica-modal', standalone: true,
-  imports: [FormsModule, ModalShellComponent, LoadingStateComponent, ErrorStateComponent, E3FileDropzoneComponent],
+  imports: [FormsModule, ModalShellComponent, LoadingStateComponent, ErrorStateComponent, E3FileDropzoneComponent, AppButtonComponent, FaIconComponent],
   providers: [...provideSalidasE2()],
   templateUrl: './solicitud-tecnica.html', styleUrl: './solicitud-tecnica.css',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -34,6 +36,7 @@ function localInput(value: string | undefined): string {
 export class SolicitudSalidaTecnicaModal {
   @ViewChild('solicitudModal', {static:true}) private modal!: ModalShellComponent;
   @ViewChild('wizardBody') private wizardBody?: ElementRef<HTMLDivElement>;
+  @Input() navigateAfterSubmit = true;
   @Output() readonly completed = new EventEmitter<void>();
   private openedUotId: number | null = null;
   private requestSequence = 0;
@@ -45,6 +48,10 @@ export class SolicitudSalidaTecnicaModal {
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   readonly icon = faRoute;
+  readonly removeIcon = faTrashCan;
+  readonly participantIcon = faUser;
+  readonly supplyIcon = faBox;
+  readonly equipmentIcon = faScrewdriverWrench;
   readonly uotId = this.uot.selectedId;
   readonly loading = signal(true);
   readonly saving = signal(false);
@@ -251,13 +258,16 @@ export class SolicitudSalidaTecnicaModal {
       && (item.bienId != null ? x.tipo !== 'CONSUMIBLE' : x.tipo === 'CONSUMIBLE'));
     return opcion != null && verificarDisponibilidadE2(opcion, Number(item.cantidad)).valido;
   }
+  mostrarStockComercial(opcion: RecursoOpcionE2): boolean {
+    return opcion.tipo === 'CONSUMIBLE' && (opcion.disponibleTecnico ?? opcion.disponible ?? 0) <= 0;
+  }
   disponibleSeleccionado(): string {
     const opcion = this.recursoSeleccionado();
     if (!opcion) return '';
     const resultado = verificarDisponibilidadE2(opcion, Number(this.cantidad));
     if (!resultado.valido) return resultado.mensaje;
     return resultado.trasladoComercial
-      ? 'El material se trasladará de almacén comercial a suministros al aprobar la salida.'
+      ? 'Se requiere un traslado a suministros al aprobar la salida.'
       : 'Disponible para la salida.';
   }
   puedeAgregarRecurso(): boolean {
@@ -371,7 +381,7 @@ export class SolicitudSalidaTecnicaModal {
         this.toast.success('Solicitud enviada');
         this.completed.emit();
         this.modal.close(true);
-        void this.router.navigate(['/gestion-tecnica/visitas']);
+        if (this.navigateAfterSubmit) void this.router.navigate(['/gestion-tecnica/salidas/mis-solicitudes']);
       },
       error: e => this.error.set(mapOpenApiError(e).message)
     });

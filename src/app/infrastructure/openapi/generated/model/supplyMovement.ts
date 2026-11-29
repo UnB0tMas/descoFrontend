@@ -20,7 +20,7 @@ export interface SupplyMovement {
     cantidad?: number;
     fechaHora?: string;
     documentoReferencia?: string;
+    motivoSalida?: string;
     observacion?: string;
     usuario?: string;
 }
-

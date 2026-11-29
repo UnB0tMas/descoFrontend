@@ -3,3 +3,8 @@
   min-width: 1.2rem; padding: .08rem .33rem; border-radius: 999px;
   background: var(--desco-surface-soft); color: var(--desco-text-muted); font-size: .69rem; }
 .desco-tabs>button:disabled { opacity: .45; cursor: not-allowed; }
+
+.desco-tabs--panel { box-sizing: border-box; gap: .4rem; padding: .45rem; border: 1px solid var(--desco-border); border-radius: .9rem; }
+.desco-tabs--panel > button { gap: .5rem; min-height: 2.4rem; border: 1px solid transparent; padding: .5rem .85rem; }
+.desco-tabs--panel > button.selected { color: var(--desco-primary-text); background: var(--desco-primary-soft); border-color: var(--desco-primary); }
+.desco-tabs--panel > button:focus-visible { outline-offset: -2px; }

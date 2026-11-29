@@ -1,5 +1,9 @@
-:host { position:absolute; inset:0; z-index:15; display:grid; place-items:center; }
-.inline-confirm-backdrop { position:absolute; inset:0; display:grid; place-items:center; padding:1rem; background:rgba(0,0,0,.54); box-sizing:border-box; }
+:host { display:contents; }
+.inline-confirm-backdrop { position:fixed; inset:0; margin:auto; padding:1rem; border:0;
+  width:100%; max-width:none; height:100%; max-height:none; background:transparent; box-sizing:border-box;
+  overflow:auto; }
+.inline-confirm-backdrop:not([open]) { display:none; }
+.inline-confirm-backdrop[open] { display:grid; place-items:center; }
 .inline-confirm-card { width:min(410px,100%); overflow:hidden; border:1px solid var(--desco-border);
   border-radius:1.1rem; background:var(--desco-surface); color:var(--desco-text); box-shadow:0 16px 50px rgba(0,0,0,.35); }
 .inline-confirm-header { display:flex; align-items:flex-start; gap:1rem; padding:1.35rem; border-bottom:1px solid var(--desco-border); }

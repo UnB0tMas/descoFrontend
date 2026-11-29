@@ -25,5 +25,6 @@ export interface SupplySummaryResponse {
     stockDisponible?: number;
     stockMinimo?: number;
     requiereReposicion?: boolean;
+    permiteSalidaTecnica?: boolean;
 }
 

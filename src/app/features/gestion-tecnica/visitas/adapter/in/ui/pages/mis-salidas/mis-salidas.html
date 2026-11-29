@@ -1,15 +1,10 @@
 <div class="desco-page mis-salidas-page">
-  <app-page-header title="Mis salidas técnicas" subtitle="Consulta tus solicitudes y la actividad registrada." eyebrow="Gestión técnica" [icon]="icon">
+  <app-page-header title="Salidas de campo" subtitle="Gestiona tus solicitudes y consulta su trazabilidad." eyebrow="Gestión técnica" [icon]="icon">
     <div pageActions class="flex flex-wrap gap-2">
-      <a class="admin-secondary-button" routerLink="/gestion-tecnica/visitas/registradas">Visitas registradas</a>
       @if (canCreate()) {<button type="button" class="admin-primary-button" (click)="abrirSolicitud()">Nueva salida técnica</button>}
-      @if (canSupervise()) {<a class="admin-secondary-button" routerLink="/gestion-tecnica/salidas">Salidas por UOT</a>}
     </div>
   </app-page-header>
-  <nav class="mis-salidas-tabs" aria-label="Secciones de visitas técnicas">
-    <a routerLink="/gestion-tecnica/visitas" class="mis-salidas-tab is-active" aria-current="page">Mis salidas técnicas</a>
-    <a routerLink="/gestion-tecnica/visitas/registradas" class="mis-salidas-tab">Visitas registradas</a>
-  </nav>
+  <app-visitas-tabs area="salidas" active="mis-salidas" class="visitas-section-tabs" />
   <section class="admin-surface mt-4">
     <div class="admin-toolbar mis-salidas-toolbar">
       <div class="admin-field mis-salidas-search">
@@ -29,11 +24,11 @@
         </select>
       </div>
       <button class="admin-secondary-button" type="button" [disabled]="loading()" (click)="load(1)">Buscar</button>
-      <button class="admin-icon-button" type="button" [disabled]="loading()" (click)="load()"
+      <button class="admin-secondary-button" type="button" [disabled]="loading()" (click)="load()"
         title="Actualizar" aria-label="Actualizar salidas"><fa-icon [icon]="refreshIcon" /></button>
-    </div>
-    <app-list-view-switch appearance="segmented" label="Vista de salidas"
+      <app-list-view-switch class="mis-salidas-view-switch" appearance="segmented" label="Vista de salidas"
       [view]="vista==='tabla'?'table':'cards'" (viewChange)="vista=$event==='table'?'tabla':'tarjetas'" />
+    </div>
     @if (loading()) {
       <app-loading-state title="Cargando salidas" message="Consultando tus registros." />
     } @else if (error()) {
@@ -56,7 +51,7 @@
                   [class.admin-status--info]="item.estado==='EN_EJECUCION'||item.estado==='SOLICITADA'"
                   [class.admin-status--inactive]="item.estado==='CANCELADA'||item.estado==='RECHAZADA'">{{estadoTexto(item.estado)}}</span></td>
                 <td><div class="admin-row-actions">
-                  @if (canView()) {<a class="admin-icon-button" [routerLink]="['/gestion-tecnica/visitas/mis-salidas',item.salidaId]"
+                  @if (canView()) {<a class="admin-icon-button" [routerLink]="['/gestion-tecnica/salidas/mis-solicitudes',item.salidaId,'actividad']"
                     [queryParams]="detailParams()" title="Ver mi actividad" aria-label="Ver mi actividad">
                     <fa-icon [icon]="viewIcon" /></a>}
                   @if (canViewFicha()) {<a class="admin-icon-button" [routerLink]="['/gestion-tecnica/salidas/operativas',item.salidaId]"
@@ -77,17 +72,20 @@
       } @else {
         <div class="desco-record-grid mis-salidas-cards">
           @for (item of items(); track item.salidaId) {
-            <app-record-card>
-              <header><strong>{{item.nombre}}</strong><small>{{item.codigo}}</small></header>
-              <dl class="technical-record-data">
-                <div><dt>Destinos</dt><dd>{{item.destinosResumen || 'Sin destinos'}}</dd></div>
+            <app-record-card layout="catalog" density="compact">
+              <header class="catalog-header--stacked">
+                <div class="catalog-context"><span class="admin-entity-icon"><fa-icon [icon]="icon" /></span><small>#{{item.codigo}}</small></div>
+                <span class="admin-status resource-status" [class.admin-status--active]="item.estado==='APROBADA'||item.estado==='CERRADA'" [class.admin-status--info]="item.estado==='EN_EJECUCION'||item.estado==='SOLICITADA'" [class.admin-status--inactive]="item.estado==='CANCELADA'||item.estado==='RECHAZADA'">{{estadoTexto(item.estado)}}</span>
+                <div class="catalog-title"><h3>{{item.nombre}}</h3></div>
+              </header>
+              <dl>
+                <div class="catalog-wide"><dt>Destinos</dt><dd>{{item.destinosResumen || 'Sin destinos'}}</dd></div>
                 <div><dt>Solicitud</dt><dd>{{item.fechaSolicitud | date:'dd/MM/yyyy'}}</dd></div>
-                <div><dt>Período</dt><dd>{{item.fechaInicioPrevista | date:'dd/MM/yyyy'}} – {{item.fechaFinPrevista | date:'dd/MM/yyyy'}}</dd></div>
+                <div class="catalog-wide"><dt>Período previsto</dt><dd>{{item.fechaInicioPrevista | date:'dd/MM/yyyy'}} – {{item.fechaFinPrevista | date:'dd/MM/yyyy'}}</dd></div>
                 <div><dt>Visitas</dt><dd>{{item.visitas}}</dd></div>
-                <div><dt>Estado</dt><dd>{{estadoTexto(item.estado)}}</dd></div>
               </dl>
               <footer class="admin-row-actions">
-                @if (canView()) {<a class="admin-icon-button" [routerLink]="['/gestion-tecnica/visitas/mis-salidas',item.salidaId]"
+                @if (canView()) {<a class="admin-icon-button" [routerLink]="['/gestion-tecnica/salidas/mis-solicitudes',item.salidaId,'actividad']"
                   [queryParams]="detailParams()" title="Ver mi actividad" aria-label="Ver mi actividad"><fa-icon [icon]="viewIcon" /></a>}
                 @if (canViewFicha()) {<a class="admin-icon-button" [routerLink]="['/gestion-tecnica/salidas/operativas',item.salidaId]"
                     [queryParams]="fichaParams()" title="Ver ficha de salida" aria-label="Ver ficha de salida"><fa-icon [icon]="fichaIcon" /></a>}
@@ -108,4 +106,4 @@
   <app-action-confirm-dialog />
 </div>
 
-<app-solicitud-salida-tecnica-modal (completed)="load(1)" />
+<app-solicitud-salida-tecnica-modal [navigateAfterSubmit]="false" (completed)="load(1)" />

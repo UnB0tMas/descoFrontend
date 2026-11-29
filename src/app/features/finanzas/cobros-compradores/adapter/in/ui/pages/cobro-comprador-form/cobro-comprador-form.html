@@ -4,9 +4,29 @@
 @if(campaniaFijada()){<div class="admin-field e5-comprador-block"><span class="e5-comprador-label">Comprador de la campaña seleccionada</span><strong class="e5-comprador-name">{{compradorNombre()||'No disponible'}}</strong></div>}
 <form class="admin-form-grid" [formGroup]="form" (ngSubmit)="submit()">
 @if(!campaniaFijada()){<div class="admin-field"><label>Campaña</label><input class="admin-input" type="number" min="1" formControlName="campaniaVentaId"/></div><div class="admin-field"><label>Operativo</label><input class="admin-input" type="number" min="0" formControlName="operativoVentaId"/></div>}
-@if(tope()!==null){<div class="admin-field admin-field-span-2"><small>Saldo disponible para registrar: <strong>{{tope()!.toFixed(2)}} PEN</strong></small></div>}
-<div class="admin-field"><label>Importe (S/)</label><input class="admin-input" type="number" min="0.01" step="0.01" formControlName="importe"/></div>
-<div class="admin-field"><label>Moneda</label><input class="admin-input" maxlength="10" formControlName="moneda"/></div>
+@if(resumen();as r){
+ <div class="admin-field admin-field-span-2">
+  <div class="grid grid-cols-2 gap-2">
+   <div class="admin-detail-card"><span>Ventas confirmadas</span><strong>{{r.ventaConfirmada | currency:'PEN':'S/ ':'1.2-2'}}</strong></div>
+   <div class="admin-detail-card"><span>Cobros confirmados</span><strong>{{r.cobradoConfirmado | currency:'PEN':'S/ ':'1.2-2'}}</strong></div>
+   <div class="admin-detail-card"><span>Pendiente de confirmar</span><strong>{{r.pendienteConfirmar | currency:'PEN':'S/ ':'1.2-2'}}</strong></div>
+   <div class="admin-detail-card"><span>Saldo por cobrar</span><strong>{{r.saldoPorCobrar | currency:'PEN':'S/ ':'1.2-2'}}</strong></div>
+  </div>
+  <div class="admin-detail-card"><span>Máximo para este cobro</span><strong>{{r.saldoRegistrable | currency:'PEN':'S/ ':'1.2-2'}}</strong></div>
+  <small>Registra el importe recibido. Puedes cobrar el saldo completo o un abono.</small>
+ </div>
+}@else if(tope()!==null){<div class="admin-field admin-field-span-2"><small>Máximo para este cobro: <strong>{{tope() | currency:'PEN':'S/ ':'1.2-2'}}</strong></small></div>}
+<div class="admin-field admin-field-span-2">
+ <label for="cobro-importe">Importe recibido (S/)</label>
+ <div class="flex flex-wrap items-center gap-2">
+  <input id="cobro-importe" class="admin-input flex-1 min-w-0" type="number" min="0.01" [attr.max]="tope()" step="0.01" formControlName="importe"/>
+  @if(tope()!==null){<button class="admin-secondary-button" type="button" [disabled]="saving()||!tope()" (click)="completarSaldo()">Cobrar saldo</button>}
+ </div>
+ @if(form.controls.importe.invalid && (form.controls.importe.dirty||form.controls.importe.touched)){
+  <small class="text-red-500" role="alert">@if(form.controls.importe.hasError('max')){El importe supera el saldo disponible.}@else{Ingresa un importe mayor a cero con hasta dos decimales.}</small>
+ }
+</div>
+<div class="admin-field"><label>Moneda</label><input class="admin-input" formControlName="moneda" readonly/></div>
 <div class="admin-field"><label>Medio de pago</label><select class="admin-select" formControlName="medioPago"><option value="TRANSFERENCIA">Transferencia</option><option value="DEPOSITO">Depósito</option><option value="YAPE">Yape</option><option value="PLIN">Plin</option><option value="EFECTIVO">Efectivo</option></select></div>
 @if(!efectivo()){<div class="admin-field"><label>Número de operación</label><input class="admin-input" maxlength="120" formControlName="numeroOperacion" placeholder="Obligatorio"/></div>}
 <div class="admin-field admin-field-span-2">

@@ -1,4 +1,5 @@
 import { RecursoOpcionE2 } from './salida-operativa.model';
+import { unidadDiscreta } from './salida-rendicion';
 
 export interface DisponibilidadRecursoE2 {
   valido: boolean;
@@ -14,7 +15,9 @@ export function claveRecursoE2(opcion: Pick<RecursoOpcionE2, 'id' | 'tipo'>): st
 export function verificarDisponibilidadE2(opcion: RecursoOpcionE2,
   cantidad: number): DisponibilidadRecursoE2 {
   const consumible = opcion.tipo === 'CONSUMIBLE';
-  if (!Number.isFinite(cantidad) || cantidad <= 0 || (!consumible && cantidad !== 1)) {
+  const discreto = unidadDiscreta(opcion.unidad);
+  if (!Number.isFinite(cantidad) || cantidad <= 0 || (!consumible && cantidad !== 1) ||
+      (discreto && !Number.isInteger(cantidad)) || Math.abs(cantidad*1000-Math.round(cantidad*1000))>1e-7) {
     return {valido:false, trasladoComercial:false, mensaje:'Indica una cantidad válida.'};
   }
   const tecnico = Math.max(0, opcion.disponibleTecnico ?? opcion.disponible ?? 0);

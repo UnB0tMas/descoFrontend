@@ -28,6 +28,7 @@ export class ModalShellComponent {
   @Input() variant: ModalShellVariant = 'default';
   @Input() busy = false;
   @Input() closeOnEscape = true;
+  @Input() delegateClose = false;
 
   @Output() readonly closed = new EventEmitter<void>();
   @Output() readonly closeRequested = new EventEmitter<void>();
@@ -43,9 +44,14 @@ export class ModalShellComponent {
     closeAnimatedDialog(this.dialogRef.nativeElement, () => this.closed.emit());
   }
 
+  closeImmediately(): void {
+    const dialog = this.dialogRef.nativeElement;
+    if (dialog.open) dialog.close();
+  }
+
   requestClose(): void {
     if (this.busy) return;
-    if (this.variant === 'compose') this.closeRequested.emit();
+    if (this.delegateClose || this.variant === 'compose') this.closeRequested.emit();
     else this.close();
   }
 

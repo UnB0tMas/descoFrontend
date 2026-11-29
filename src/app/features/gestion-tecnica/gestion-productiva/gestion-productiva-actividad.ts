@@ -64,6 +64,7 @@ export class GestionProductivaActividad implements OnInit, OnDestroy {
   @ViewChild('hiloModal') private hiloModal!: ModalShellComponent;
   @ViewChild(ActionConfirmDialogComponent) private confirmDialog!:ActionConfirmDialogComponent;
 
+  readonly contextoNavegacion=Number(this.route.snapshot.queryParamMap.get('visitaOrigenId'))>0?this.route.snapshot.queryParams:null;
   readonly predioId = Number(this.route.snapshot.paramMap.get('predioId'));
   readonly parcelaId = Number(this.route.snapshot.paramMap.get('parcelaId'));
   readonly actividadId = Number(this.route.snapshot.paramMap.get('actividadId'));
@@ -530,7 +531,7 @@ export class GestionProductivaActividad implements OnInit, OnDestroy {
       }else{
         await firstValueFrom(this.gp.eliminarActividad(uot,a.actividadId,confirmation.reason));
         this.toast.success('Actividad eliminada');
-        await this.router.navigate(['/gestion-tecnica/gestion-productiva/predios',this.predioId,'parcelas',this.parcelaId]);
+        await this.router.navigate(['/gestion-tecnica/gestion-productiva/predios',this.predioId,'parcelas',this.parcelaId],{queryParams:this.contextoNavegacion});
       }
     }catch(e){this.lifecycleError.set(mapOpenApiError(e).message);}
     finally{this.lifecycleBusy.set(false);}

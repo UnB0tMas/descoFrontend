@@ -337,7 +337,8 @@ export class ProductorFormComponent {
           map(detail=>({roleId:detail.socioId,entityId:result.entityId,data:this.sharedDraft(detail)} satisfies EntityLookupData)),
         ),
         save:(data,ctx)=>{
-          const affiliation = registered?.afiliaciones.find(a=>a.estado);
+          const selected = ctx.roleId && registered?.socioId === ctx.roleId ? registered : null;
+          const affiliation = selected?.afiliaciones.find(a=>a.estado);
           const common = {
             tipoDocumento:data.tipoDocumento as TipoDocumentoProductor,
             numeroDocumento:data.numeroDocumento,
@@ -347,8 +348,8 @@ export class ProductorFormComponent {
             telefono:data.telefono||undefined,
             correo:data.correo||undefined,
             fechaNacimiento:data.fechaNacimiento||undefined,
-            asociacionId:registered?.asociacionId ?? affiliation?.asociacionId ?? associationId,
-            fechaDesde:affiliation?.fechaDesde ?? registered?.fechaAlta ?? this.today,
+            asociacionId:selected?.asociacionId ?? affiliation?.asociacionId ?? associationId,
+            fechaDesde:affiliation?.fechaDesde ?? selected?.fechaAlta ?? this.today,
             situacionMembresia:(affiliation?.situacionMembresia==='SUSPENDIDO'?'SUSPENDIDO':'ACTIVO') as SituacionMembresia,
             ubicacion:{
               distritoCodigo:data.distritoCodigo,
@@ -366,7 +367,7 @@ export class ProductorFormComponent {
       };
       const result=await this.entityModal.open(options);
       if (!result) return {saved:false,value:null};
-      if (!result.unchanged) this.toast.success(registered?'Socio actualizado':'Socio registrado');
+      if (!result.unchanged) this.toast.success(registered?.socioId === result.id ? 'Socio actualizado' : 'Socio registrado');
       return {saved:true,value:result.id};
     } catch (error) {
       this.toast.error('No se pudo registrar al socio',mapOpenApiError(error).message);

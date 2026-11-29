@@ -1,3 +1,5 @@
+<ng-content select="[identityContext]" />
+<ng-content select="[identityLink]" />
 <div class="admin-field admin-field-span-2">
   <label for="resource-identity-name">Nombre</label>
   <input id="resource-identity-name" class="admin-input" [formControl]="nameControl()" [readonly]="readonlyIdentity()" maxlength="180" />
@@ -13,3 +15,5 @@
   </select>
   <app-form-error [control]="unitControl()" fieldLabel="La unidad de medida" />
 </div>
+<ng-content select="[identityFields]" />
+<ng-content select="[identityOptions]" />

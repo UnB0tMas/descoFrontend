@@ -1,6 +1,6 @@
 @if(modo==='lista'){
-<section aria-label="Incidencias y tratamientos" class="gp-incidencias">
-  <div class="gp-section-title gp-panel-top">
+<section aria-label="Incidencias y tratamientos" class="gp-incidencias gp-incidencias--list">
+  <div class="gp-section-title gp-panel-top gp-incidencias-list-heading">
     <div><h3>{{actividad.rubro==='CULTIVO'?'Plagas y enfermedades del cultivo':'Enfermedades de la crianza'}}</h3>
       <p>{{incidencias().length}} registradas · {{abiertas()}} en seguimiento</p></div>
     @if(actividad.estado && actividad.estadoProceso!=='FINALIZADA'){
@@ -10,20 +10,24 @@
   @if(error() && form==='ninguno'){<div class="admin-inline-error" role="alert">{{error()}}</div>}
   @if(loading()){<p class="gp-subtle">Consultando incidencias…</p>}
   @else{
-    <div class="gp-panel-top gp-list-tools">
-      <h4>Listado</h4>
+    <div class="gp-filter-toolbar gp-incidence-search gp-incidencias-list-tools">
+      <div class="admin-field">
+        <label for="gpBuscarIncidencia">Buscar incidencia</label>
+        <input id="gpBuscarIncidencia" type="search" class="admin-input" [(ngModel)]="incidenceSearchInput" (keyup.enter)="applyIncidenceSearch()" placeholder="Enfermedad, plaga, descripción o fecha" />
+      </div>
+      <button type="button" class="admin-secondary-button" (click)="applyIncidenceSearch()"><fa-icon [icon]="searchIcon" /> Buscar</button>
       <app-list-view-switch appearance="segmented" label="Vista de incidencias" [view]="view()==='tabla'?'table':'cards'" (viewChange)="onViewChange('incidencia',$event)" />
     </div>
-    <div class="gp-filter-toolbar gp-incidence-search"><div class="admin-field"><label for="gpBuscarIncidencia">Buscar incidencia</label><input id="gpBuscarIncidencia" type="search" class="admin-input" [(ngModel)]="incidenceSearchInput" (keyup.enter)="applyIncidenceSearch()" placeholder="Enfermedad, plaga, descripción o fecha" /></div><button type="button" class="admin-secondary-button" (click)="applyIncidenceSearch()"><fa-icon [icon]="searchIcon" /> Buscar</button></div>
     @if(!incidencias().length){<app-empty-state title="Sin incidencias" message="No se han registrado enfermedades o plagas para esta actividad." />}
     @else if(!filteredIncidences().length){<app-empty-state title="Sin resultados" message="No se encontraron incidencias con estos criterios." />}
     @else{
       @if(view()==='tabla'){
         <ng-template #accionesIncidencia let-i>
           <div class="admin-row-actions gp-activity-actions">
-            <a class="admin-icon-button" [routerLink]="['incidencias',i.incidenciaId]" title="Ver incidencia y tratamientos" [attr.aria-label]="'Ver incidencia #'+i.incidenciaId"><fa-icon [icon]="viewIcon" /></a>
+            <a class="admin-icon-button" [routerLink]="['incidencias',i.incidenciaId]" queryParamsHandling="preserve" title="Ver incidencia y tratamientos" [attr.aria-label]="'Ver incidencia #'+i.incidenciaId"><fa-icon [icon]="viewIcon" /></a>
             @if(i.estado==='ABIERTA' && actividad.estado && actividad.estadoProceso!=='FINALIZADA'){
               <button *appPermission="'SANIDAD_CREAR'" type="button" class="admin-icon-button admin-icon-button--success" title="Registrar tratamiento" aria-label="Registrar tratamiento" [disabled]="!actuacionPermitida() || saving()" (click)="open('tratamiento',i.incidenciaId)"><fa-icon [icon]="treatmentIcon" /></button>
+              <button *appPermission="'SANIDAD_CREAR'" type="button" class="admin-icon-button" title="Cerrar incidencia" [attr.aria-label]="'Cerrar incidencia #'+i.incidenciaId" [disabled]="!actuacionPermitida() || saving()" (click)="open('cerrar',i.incidenciaId)"><fa-icon [icon]="lockIcon" /></button>
               <button *appPermission="'SANIDAD_EDITAR'" type="button" class="admin-icon-button" title="Editar incidencia" aria-label="Editar incidencia" [disabled]="!actuacionPermitida() || saving()" (click)="open('editar',i.incidenciaId)"><fa-icon [icon]="editIcon" /></button>
               <button *appPermission="'SANIDAD_RETIRAR'" type="button" class="admin-icon-button admin-icon-button--danger" title="Retirar incidencia" aria-label="Retirar incidencia" [disabled]="!actuacionPermitida() || saving()" (click)="retirar(i)"><fa-icon [icon]="deleteIcon" /></button>
             }
@@ -51,9 +55,10 @@
               </dl>
               @if(i.descripcion){<footer class="desco-timeline-note"><span>Observación</span><p>{{i.descripcion}}</p></footer>}
               <div class="gp-card-actions gp-activity-actions desco-timeline-actions">
-                <a class="admin-icon-button" [routerLink]="['incidencias',i.incidenciaId]" title="Ver detalle y tratamientos" aria-label="Ver detalle y tratamientos"><fa-icon [icon]="viewIcon" /></a>
+                <a class="admin-icon-button" [routerLink]="['incidencias',i.incidenciaId]" queryParamsHandling="preserve" title="Ver detalle y tratamientos" aria-label="Ver detalle y tratamientos"><fa-icon [icon]="viewIcon" /></a>
                 @if(i.estado==='ABIERTA' && actividad.estado && actividad.estadoProceso!=='FINALIZADA'){
                   <button *appPermission="'SANIDAD_CREAR'" type="button" class="admin-icon-button admin-icon-button--success" title="Registrar tratamiento" aria-label="Registrar tratamiento" [disabled]="!actuacionPermitida() || saving()" (click)="open('tratamiento',i.incidenciaId)"><fa-icon [icon]="treatmentIcon" /></button>
+                  <button *appPermission="'SANIDAD_CREAR'" type="button" class="admin-icon-button" title="Cerrar incidencia" [attr.aria-label]="'Cerrar incidencia #'+i.incidenciaId" [disabled]="!actuacionPermitida() || saving()" (click)="open('cerrar',i.incidenciaId)"><fa-icon [icon]="lockIcon" /></button>
                   <button *appPermission="'SANIDAD_EDITAR'" type="button" class="admin-icon-button" title="Editar incidencia" aria-label="Editar incidencia" [disabled]="!actuacionPermitida() || saving()" (click)="open('editar',i.incidenciaId)"><fa-icon [icon]="editIcon" /></button>
                   <button *appPermission="'SANIDAD_RETIRAR'" type="button" class="admin-icon-button admin-icon-button--danger" title="Retirar incidencia" aria-label="Retirar incidencia" [disabled]="!actuacionPermitida() || saving()" (click)="retirar(i)"><fa-icon [icon]="deleteIcon" /></button>
                 }
@@ -69,7 +74,7 @@
 }
 @if(modo==='detalle'){
   @if(loading()){<p class="gp-subtle">Cargando incidencia…</p>}
-  @else if(error()){<div role="alert" class="admin-inline-error">{{error()}}</div>}
+  @else if(error() && form==='ninguno'){<div role="alert" class="admin-inline-error">{{error()}}</div>}
   @else if(selected();as i){
     <div class="gp-incidencia-detalle">
         <section class="gp-record-detail gp-record-detail--page" aria-label="Detalle de incidencia">
@@ -219,7 +224,7 @@
   <header class="admin-modal-header"><div class="admin-modal-title-group"><span class="admin-modal-icon" aria-hidden="true">+</span><div><p>{{actividad.rubro==='CULTIVO'?'Sanidad agrícola':'Sanidad animal'}}</p><h2 id="gpIncidenceModalTitle">{{form==='incidencia'?'Registrar incidencia':form==='editar'?'Corregir incidencia':form==='tratamiento'?'Aplicar tratamiento':form==='cerrar'?'Cerrar incidencia':'Finalizar tratamiento'}}</h2></div></div>
     <button type="button" class="admin-icon-button" (click)="closeForm()" [disabled]="saving()" aria-label="Cerrar">×</button>
   </header>
-  @if(error()){<div class="admin-inline-error gp-form-error" role="alert">{{error()}}</div>}
+  @if(formError()){<div class="admin-inline-error gp-form-error" role="alert">{{formError()}}</div>}
   <div class="gp-modal-section gp-incidence-form-fields">
    @if(form==='incidencia'||form==='editar'){
      <label class="admin-field">{{actividad.rubro==='CULTIVO'?'Plaga o enfermedad del cultivo':'Enfermedad de los animales'}}

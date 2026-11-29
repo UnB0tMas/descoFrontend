@@ -57,7 +57,7 @@
           <app-sidebar-item
             [item]="item"
             [collapsed]="collapsed"
-            [documentUnread]="unread.pendientes()"
+            [documentUnread]="notifications.documentUnread()"
             (navigate)="closeMobile()"
             (requestExpand)="expandSidebar()"
           />

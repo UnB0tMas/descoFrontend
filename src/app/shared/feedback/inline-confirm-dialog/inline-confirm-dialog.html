@@ -1,21 +1,21 @@
-<div class="inline-confirm-backdrop">
-  <section class="inline-confirm-card" role="alertdialog" aria-modal="true"
-    aria-labelledby="inline-confirm-title" aria-describedby="inline-confirm-message">
+<dialog #dialog class="inline-confirm-backdrop" role="alertdialog" aria-modal="true"
+  [attr.aria-label]="title()" [attr.aria-describedby]="messageId" (cancel)="onCancel($event)">
+  <section class="inline-confirm-card">
     <div class="inline-confirm-header">
       <span class="inline-confirm-icon" [class.inline-confirm-warning]="tone() === 'warning'">
         <fa-icon [icon]="iconWarning" aria-hidden="true" />
       </span>
       <div class="inline-confirm-text">
-        <h2 id="inline-confirm-title">{{ title() }}</h2>
-        <p id="inline-confirm-message">{{ message() }}</p>
+        <h2>{{ title() }}</h2>
+        <p [id]="messageId">{{ message() }}</p>
       </div>
       <button type="button" class="inline-confirm-close" aria-label="Cerrar aviso"
-        (click)="cancelled.emit()"><fa-icon [icon]="iconClose" /></button>
+        (click)="cancel()"><fa-icon [icon]="iconClose" /></button>
     </div>
     <div class="inline-confirm-actions">
-      <button type="button" class="inline-confirm-cancel" (click)="cancelled.emit()">{{ cancelLabel() }}</button>
+      <button type="button" class="inline-confirm-cancel" autofocus (click)="cancel()">{{ cancelLabel() }}</button>
       <button type="button" class="inline-confirm-accept" [class.inline-confirm-accept-warning]="tone() === 'warning'"
-        (click)="confirmed.emit()">{{ confirmLabel() }}</button>
+        (click)="confirm()">{{ confirmLabel() }}</button>
     </div>
   </section>
-</div>
+</dialog>

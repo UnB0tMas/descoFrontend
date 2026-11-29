@@ -12,6 +12,8 @@
 export interface E2EstadoBienRequest { 
     solicitudRecursoId: number;
     resultado: string;
+    cantidadDevuelta?: number;
     observacion?: string;
+    cantidadApta?: number;
+    consumoAdicional?: number;
 }
-

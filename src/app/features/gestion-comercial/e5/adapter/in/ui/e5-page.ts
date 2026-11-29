@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy,Component,ElementRef,OnInit,ViewChild,computed,inject,signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute,RouterLink } from '@angular/router';
-import { Observable,finalize,from,concatMap,catchError,of,toArray } from 'rxjs';
+import { Observable,finalize,from,concatMap,catchError,of,toArray,firstValueFrom,forkJoin } from 'rxjs';
 import { PermissionService } from '../../../../../../core/access/permission.service';
 import { mapOpenApiError } from '../../../../../../infrastructure/openapi/openapi-http-error.mapper';
 import { PageHeaderComponent } from '../../../../../../shared/layout/page-header/page-header';
@@ -10,6 +10,7 @@ import { ToastService } from '../../../../../../shared/feedback/toast-center/toa
 import { CommercialApiService,CommercialOption } from '../../../../shared/commercial-api.service';
 import { CampaignPlanningApiService } from '../../../../campaigns/campaign-planning-api.service';
 import { E5UseCase } from '../../../application/use-case/e5.use-case';
+import { resumirGastosSinVenta } from '../../../domain/gastos-sin-venta.model';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import { faChartArea,faChartPie,faPlus,faFileArrowUp,faPen,faTrashCan,faEye,faCalculator,faCheck,faXmark,faRotate,faMoneyBillTransfer,faReceipt } from '@fortawesome/free-solid-svg-icons';
 import { ChartCardComponent } from '../../../../../../shared/charts/chart-card/chart-card';
@@ -20,6 +21,7 @@ import { ActionConfirmDialogComponent } from '../../../../../../shared/feedback/
 import { GastoFormComponent } from '../../../../../finanzas/gastos/adapter/in/ui/pages/gasto-form/gasto-form';
 import { ObtenerGastoUseCase } from '../../../../../finanzas/gastos/application/use-case/obtener-gasto.use-case';
 import { AnularGastoUseCase } from '../../../../../finanzas/gastos/application/use-case/anular-gasto.use-case';
+import { resumirCobrosCampania } from '../../../../../finanzas/cobros-compradores/domain/resumen-cobro-campania.model';
 import { CobroCompradorFormComponent } from '../../../../../finanzas/cobros-compradores/adapter/in/ui/pages/cobro-comprador-form/cobro-comprador-form';
 import { ConfirmarCobroCompradorUseCase } from '../../../../../finanzas/cobros-compradores/application/use-case/confirmar-cobro-comprador.use-case';
 import { AnularCobroCompradorUseCase } from '../../../../../finanzas/cobros-compradores/application/use-case/anular-cobro-comprador.use-case';
@@ -76,15 +78,21 @@ export class E5Page implements OnInit {
        colors:['#3b82f6'],chart:{type:'area',height:280,toolbar:{show:false}},
        grid:{borderColor:'#33415540'},tooltip:{theme:'dark'}}};
  });
+ private readonly formatoImporteGrafico = new Intl.NumberFormat('es-PE', {
+   minimumFractionDigits: 2, maximumFractionDigits: 2,
+ });
  readonly variedadesChart=computed<ChartCardData>(()=>{
    const values=this.charts()?.porVariedad??[];
    return {title:'Ingresos por variedad',subtitle:'Distribución de ventas confirmadas',icon:faChartPie,
      empty:values.length===0,emptyMessage:'Sin ventas por variedad.',
-     options:{...this.presets.donut(values.map(x=>x.ventaEfectiva),values.map(x=>x.variedad)),
+     options:{...this.presets.donut(values.map(x=>x.ventaEfectiva),values.map(x=>x.variedad), value=>this.formatoImporteGrafico.format(value)),
        colors:['#3b82f6','#0ea5e9','#8b5cf6','#22c55e','#f59e0b'],
-       chart:{type:'donut',height:280,toolbar:{show:false}},legend:{position:'bottom'},tooltip:{theme:'dark'}}};
+       chart:{type:'donut',height:280,toolbar:{show:false}},legend:{position:'bottom'},
+       tooltip:{theme:'dark',y:{formatter:value=>this.formatoImporteGrafico.format(value)}}}};
  });
  readonly tablero=signal<E5TableroResponse|null>(null);
+ readonly gastosSinVenta=computed(()=>resumirGastosSinVenta(this.tablero()?.socios??[]));
+ readonly canViewRecepciones=computed(()=>this.permission.hasAll(['CAMPANIAS_VER','JABAS_LISTAR']));
  readonly gastos=signal<E5GastosResponse|null>(null);
  readonly repartos=signal<E5RepartosResponse|null>(null);
  readonly liquidaciones=signal<E5LiquidacionesResponse|null>(null);
@@ -103,8 +111,13 @@ export class E5Page implements OnInit {
    (s.kilogramos??0)>0 && !!s.participacionId && !s.liquidacionId));
  readonly requiereReliquidacion=computed(()=>(this.tablero()?.socios??[]).some(s=>s.requiereRegeneracion===true)); readonly gastosPendientes=computed(()=>(this.gastos()?.gastos??[]).some(g=>g.estado!=='ANULADO'&&g.estado!=='APROBADO'));
  readonly modalTab=signal<'entregas'|'partidas'|'jabas'>('partidas');
- readonly saldoRegistrable=computed(()=>Math.max(0,Math.round(((this.cobros()?.saldoComprador??0)-
-   (this.cobrosDetalle()?.movimientos??[]).filter(m=>m.estado==='REGISTRADO').reduce((a,m)=>a+m.importe,0))*100)/100));
+ readonly resumenCobros=computed(()=>{
+   const c=this.cobros();
+   return c ? resumirCobrosCampania(c.ventaComprador??0,c.cobrado??0,c.movimientos??[]) : null;
+ });
+ readonly saldoRegistrable=computed(()=>this.resumenCobros()?.saldoRegistrable??0);
+ readonly cargandoCobros=signal(false);
+ private consultaCobros=0;
  readonly loaded=signal(false);
  readonly busy=signal(false);
  readonly error=signal<string|null>(null);
@@ -139,6 +152,7 @@ export class E5Page implements OnInit {
  }
  ngOnInit():void {
   this.campaignId=Number(this.route.snapshot.paramMap.get('campaniaId'));
+  if(this.route.snapshot.queryParamMap.get('tab')==='cobros'&&this.canViewCobros())this.tab.set('cobros');
   // El tablero no debe depender de catálogos externos a Finanzas.
   if(this.campaignId>0)this.load();
   this.common.campaignReferences().subscribe({
@@ -203,15 +217,11 @@ export class E5Page implements OnInit {
   }
  }
  private distribuirGastoIgualitario(gastoId:number):void {
-  if(!this.can('GASTOS_CREAR')||!this.can('GASTOS_APROBAR')){
-   this.notice.set('Gasto registrado. Requiere autorización para distribuirlo y aprobarlo antes de liquidar.');
-   return;
-  }
+  if(!this.can('GASTOS_CREAR')) return;
   this.busy.set(true);
-  this.api.repartir(gastoId).pipe(concatMap(()=>this.api.aprobarReparto(gastoId)),
-   finalize(()=>this.busy.set(false))).subscribe({
-    next:()=>{this.done('Gasto registrado y distribuido por igual entre los socios.');
-      this.loadGastos();this.loadLiquidaciones();this.refresh();},
+  this.api.repartir(gastoId).pipe(finalize(()=>this.busy.set(false))).subscribe({
+    next:()=>{this.done('Reparto propuesto. Revisa las cuotas antes de aprobar.');
+      this.gastoId=gastoId;this.loadGastos();this.chooseGasto();this.refresh();},
     error:e=>{this.fail(e);this.loadGastos();this.refresh();}
   });
  }
@@ -258,7 +268,7 @@ export class E5Page implements OnInit {
  repartir():void {
   if(!this.gastoId||this.frozen()||this.busy())return;
   const g=this.gastos()?.gastos?.find(x=>x.gastoId===this.gastoId);
-  if(g?.reglaCodigo==='MANUAL'){
+  if(g?.reglaCodigo==='MANUAL'||g?.reglaCodigo?.startsWith('DM-')){
     this.mostrarManual(this.gastoId,g.concepto??'Gasto',g.importe??0);
     return;
   }
@@ -296,7 +306,7 @@ export class E5Page implements OnInit {
   });
  }
  async aprobarReparto():Promise<void> {if(!this.gastoId||this.busy())return;
-  const r=await this.confirmDialog?.show({title:'Aprobar reparto',message:'Se confirmarán las cuotas del gasto.',confirmLabel:'Aprobar',tone:'primary'});
+  const r=await this.confirmDialog?.show({title:'Aprobar reparto',message:'El gasto se distribuirá entre los vendedores con ventas confirmadas. Revisa las cuotas; no podrán cambiarse después de aprobar las liquidaciones.',confirmLabel:'Aprobar',tone:'primary'});
   if(!r?.confirmed)return;
   this.mutation(this.api.aprobarReparto(this.gastoId),'Reparto aprobado.',()=>{this.loadGastos();this.chooseGasto()});}
  async rectificarReparto():Promise<void> {if(!this.gastoId||!this.observacion.trim()||this.busy()||this.frozen())return;
@@ -409,13 +419,27 @@ export class E5Page implements OnInit {
   this.mutation(this.api.reversar(id,this.observacion.trim()),'Pago revertido.',d=>{
     this.updateDetalle(d);this.observacion='';this.loadLiquidaciones()});}
  loadCobros():void {if(!this.campaignId||!this.canViewCobros())return;
-  this.api.cobros(this.campaignId).subscribe({next:d=>this.cobros.set(d),error:e=>this.fail(e)});
-  this.extras.cobrosDetalle(this.campaignId).subscribe({next:d=>this.cobrosDetalle.set(d),error:e=>this.fail(e)});
+  const consulta=++this.consultaCobros;
+  this.cargandoCobros.set(true);
+  forkJoin({saldo:this.api.cobros(this.campaignId),detalle:this.extras.cobrosDetalle(this.campaignId)})
+    .pipe(finalize(()=>{if(consulta===this.consultaCobros)this.cargandoCobros.set(false);}))
+    .subscribe({next:({saldo,detalle})=>{
+      if(consulta!==this.consultaCobros)return;
+      this.cobros.set(saldo);this.cobrosDetalle.set(detalle);
+    },error:e=>{if(consulta===this.consultaCobros){this.cobros.set(null);this.cobrosDetalle.set(null);this.fail(e);}}});
  }
  async nuevoCobro():Promise<void> {
-  if(this.busy()||!!this.tablero()?.cerrada||!this.can('COBROS_CREAR')||this.saldoRegistrable()<=0)return;
-  const result=await this.cobroForm?.open(this.campaignId,0,this.compradorNombre(),this.saldoRegistrable());
-  if(result?.saved){this.loadCobros();this.refresh();}
+  if(this.busy()||this.cargandoCobros()||!this.cobroForm||!this.tablero()||this.tablero()?.cerrada||!this.can('COBROS_CREAR'))return;
+  this.busy.set(true);
+  try {
+   // Obtener el saldo actual antes de sugerir un importe. La validación definitiva permanece en SQL.
+   const saldo=await firstValueFrom(this.api.cobros(this.campaignId));
+   this.cobros.set(saldo);
+   const resumen=this.resumenCobros();
+   if(!resumen||resumen.saldoRegistrable<=0){this.loadCobros();return;}
+   const result=await this.cobroForm.open(this.campaignId,0,this.compradorNombre(),resumen.saldoRegistrable,resumen);
+   if(result.saved){this.loadCobros();this.refresh();}
+  }catch(e){this.fail(e);}finally{this.busy.set(false);}
  }
  async confirmarCobroRegistrado(id:number):Promise<void> {
   if(this.busy()||!this.can('COBROS_CONFIRMAR'))return;

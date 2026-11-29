@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { map } from 'rxjs';
+import { EMPTY, expand, map, reduce } from 'rxjs';
 
 import { IdempotencyKeyService } from '../../../core/http/services/idempotency-key.service';
 import { unwrapApiResponse } from '../../../infrastructure/openapi/api-response-unwrapper';
@@ -51,6 +51,14 @@ export class SupplyApiService {
 
   listAll(uotId?: number) {
     return this.list(uotId, 1, 200).pipe(map((page) => page.items));
+  }
+
+  listAllForIdentity(uotId: number) {
+    const size = 100;
+    return this.list(uotId, 1, size).pipe(
+      expand(page => page.page < page.totalPages ? this.list(uotId, page.page + 1, size) : EMPTY),
+      reduce((items, page) => [...items, ...page.items], [] as SupplySummaryResponse[]),
+    );
   }
 
   create(body: SupplyCreateRequest) {

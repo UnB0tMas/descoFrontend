@@ -1,17 +1,44 @@
 <div class="desco-page e2-page">
- <app-page-header [title]="detail()?.nombre||'Salida operativa'" eyebrow="Gestión técnica · Salidas de campo" [icon]="icon">
-  <div pageActions class="flex flex-wrap gap-2">
-   @if(origen!=='documento'){ @if(vinculo();as v){<a class="admin-secondary-button" [routerLink]="['/documentos',v.documentoId]">Ver hilo documental</a>} }
+ <app-page-header [title]="modoCampo?'Trabajo en campo':'Ficha de salida técnica'" [eyebrow]="modoCampo?'Gestión técnica · Visitas técnicas':'Gestión técnica · Salidas de campo'" [icon]="icon">
+  <div pageActions class="e2-page-actions">
+   @if(!modoCampo&&origen!=='documento'){ @if(vinculo();as v){<a class="admin-secondary-button" [routerLink]="['/documentos',v.documentoId]">Ver trámite</a>} }
    <a class="admin-secondary-button" [routerLink]="rutaVolver" [queryParams]="parametrosVolver">Volver</a>
-   <button class="admin-icon-button" type="button" aria-label="Actualizar" title="Actualizar" (click)="load()">↻</button>
+   <button class="admin-secondary-button e2-refresh-action" type="button" aria-label="Actualizar" title="Actualizar" [disabled]="loading()" (click)="load()"><fa-icon [icon]="refreshIcon" [class.animate-spin]="loading()" /> Actualizar</button>
   </div>
  </app-page-header>
  @if(loading()){<app-loading-state title="Cargando salida" message="Consultando expediente."/>}
  @else if(error()){<app-error-state [message]="error()||'No disponible'" (retry)="load()"/>}
  @else if(detail();as d){
   <section class="e2-headbar admin-surface mt-3">
-   <div class="e2-status-summary"><span class="admin-status" [class.admin-status--active]="d.estado==='APROBADA'||d.estado==='CERRADA'" [class.admin-status--info]="d.estado==='SOLICITADA'||d.estado==='EN_EJECUCION'">{{d.estado.replaceAll('_',' ')}}</span><span class="e2-subline">Salida #{{d.salidaId}}</span></div>
+   <div class="e2-status-summary">
+    <div class="e2-ficha-identity">
+     <span class="e2-subline">Salida #{{d.salidaId}}</span>
+     <h2>{{d.nombre}}</h2>
+     <div class="e2-ficha-meta"><app-status-badge [label]="estadoSalidaTexto(d.estado)" [tone]="estadoSalidaTono(d.estado)" [dot]="true" />
+      @if(soloConsulta){<span class="e2-readonly-label">Solo lectura</span>}
+     </div>
+    </div>
+   </div>
    <div class="e2-actions">
+    @if(puedeEntregar&&d.estado==='APROBADA'&&hasUndeliveredGoods(d)){
+      <button type="button" class="admin-primary-button" [disabled]="saving()" (click)="openOperation('entrega')"><fa-icon [icon]="checkIcon" /> Registrar entrega</button>
+    }
+    @if(puedeRetornar&&d.estado==='APROBADA'&&hasUndeliveredGoods(d)){
+      <span class="e2-subline">{{recursosPorEntregar().length}} recursos pendientes de entrega</span>
+    }
+    @if(puedeRetornar&&d.estado==='APROBADA'&&!d.fechaInicioReal&&!hasUndeliveredGoods(d)){
+      @if(accionesCampo){<button type="button" class="admin-primary-button" [disabled]="saving()||loading()" (click)="iniciar()">Confirmar recojo e iniciar</button>}
+      @else{<a class="admin-primary-button" [routerLink]="['/gestion-tecnica/visitas/ejecucion',id]">Iniciar salida</a>}
+    }
+    @if(puedeRetornar&&d.estado==='EN_EJECUCION'){
+      <button type="button" class="admin-primary-button" [disabled]="saving()" (click)="openOperation('retorno')">Finalizar salida</button>
+    }
+    @if(puedeInspeccionar&&d.estado==='EN_RETORNO'&&hasPendingInspection(d)){
+      <button type="button" class="admin-primary-button" [disabled]="saving()" (click)="openOperation('inspeccion')">Inspeccionar recursos</button>
+    }
+    @if(puedeCerrar&&d.estado==='EN_RETORNO'&&!hasPendingInspection(d)){
+      <button type="button" class="admin-primary-button" [disabled]="saving()||!d.fechaFinPrevista" (click)="cerrar()">Cerrar salida</button>
+    }
     @if(opcionesDecision().length){
       <button class="admin-primary-button" type="button" [disabled]="saving()" (click)="abrirDecision()">Gestionar salida</button>
     }
@@ -22,7 +49,7 @@
     <p class="e2-menu-title">Secciones</p>
     <nav class="e2-section-list" aria-label="Apartados del expediente">
      @for(tab of tabs;track tab.id){
-      @if(tab.id!=='seguimiento'||puedeVerSeguimiento()){
+      @if((!modoCampo||tab.id==='seguimiento'||tab.id==='evidencias'||tab.id==='recursos'||tab.id==='historial')&&(tab.id!=='seguimiento'||puedeVerSeguimiento())){
        <button type="button" class="e2-section-item" [class.is-active]="activeTab()===tab.id"
         [attr.aria-current]="activeTab()===tab.id?'page':null"
         [disabled]="tab.id==='evidencias'&&!puedeVerEvidencias()"
@@ -46,9 +73,11 @@
        <div><dt>Motivo</dt><dd>{{motivoNombre(editable()?motivoCorreccion:d.motivoSalidaId)}}</dd></div>
        <div><dt>Inicio previsto</dt><dd>{{(editable()?inicioCorreccion:d.fechaInicioPrevista)|date:'dd/MM/yyyy HH:mm'}}</dd></div>
        <div><dt>Fin previsto</dt><dd>{{((editable()?finCorreccion:d.fechaFinPrevista)|date:'dd/MM/yyyy HH:mm')||'—'}}</dd></div>
-       <div><dt>Solicitante</dt><dd>{{d.participantes.length?d.participantes[0].nombre:'#'+d.solicitanteEmpleadoId}}</dd></div>
+       <div><dt>Responsable</dt><dd>{{participantName(d.solicitanteEmpleadoId)}}</dd></div>
+       <div><dt>Inicio real</dt><dd>{{(d.fechaInicioReal|date:'dd/MM/yyyy HH:mm')||'—'}}</dd></div>
+       <div><dt>Fin real</dt><dd>{{(d.fechaFinReal|date:'dd/MM/yyyy HH:mm')||'—'}}</dd></div>
       </dl>
-      @if(editable()?descripcionCorreccion:d.descripcion){<div class="e2-summary-description"><span>Descripción</span><p>{{editable()?descripcionCorreccion:d.descripcion}}</p></div>}
+      <div class="e2-summary-description"><span>Descripción</span><p>{{(editable()?descripcionCorreccion:d.descripcion)||'Sin descripción registrada.'}}</p></div>
       @if(editable()){<div class="e2-summary-description"><span>Objetivo</span><p>{{nombreCorreccion}}</p></div>}
      </section>
     }
@@ -110,20 +139,57 @@
       <app-paginator [page]="paginaRecursos" [size]="pageSize" [totalRecords]="searchedResources().length" [totalPages]="paginasRecursos()" [pageSizes]="[10]" (pageChange)="paginaRecursos=$event" />
      </div>
     }@else{
-      @if(d.estado==='APROBADA'&&hasUndeliveredGoods(d)){
-       <div class="e2-resource-notes">@for(b of d.bienes;track b.solicitudRecursoId){@if(b.estado==='SOLICITADO'){
-        <label class="admin-field"><span>{{b.nombre}} · {{b.cantidadSolicitada}} {{b.unidad}}</span>
-          <textarea class="admin-textarea" rows="2" maxlength="500" [attr.aria-label]="'Estado de entrega de '+b.nombre" [ngModel]="observacionEntrega()[b.solicitudRecursoId]||''" (ngModelChange)="observacionDeEntrega(b.solicitudRecursoId,$event)" placeholder="Condición del recurso al entregarlo"></textarea></label>
-        }}</div>
-       <button *appPermission="'RECURSOS_CREAR'" class="admin-primary-button" type="button" [disabled]="saving()" (click)="entregar()">Registrar entrega</button>
+      @if(d.bienes.length){
+       <div class="e2-resource-overview">
+        <div><span class="e2-subline">Recursos solicitados</span><strong>{{d.bienes.length}}</strong></div>
+        <div><span class="e2-subline">Pendientes de entrega</span><strong>{{recursosPorEntregar().length}}</strong></div>
+        <div><span class="e2-subline">Estado de la salida</span><app-status-badge [label]="estadoSalidaTexto(d.estado)" [tone]="estadoSalidaTono(d.estado)" /></div>
+       </div>
       }
       <div class="e2-viewbar"><span class="e2-subline">{{d.bienes.length}} recursos</span><app-list-view-switch class="technical-view-switch" appearance="segmented" label="Vista de recursos" [view]="vistaRecursos==='tabla'?'table':'cards'" (viewChange)="vistaRecursos=$event==='table'?'tabla':'tarjetas'" /></div>
       @if(vistaRecursos==='tabla'){
-       <div class="admin-table-wrap e2-scroll"><table class="admin-table e2-table"><thead><tr><th>Recurso</th><th>Tipo</th><th>Cantidad</th><th>Estado</th></tr></thead><tbody>
-        @for(b of d.bienes;track b.solicitudRecursoId){<tr><td>{{b.nombre}}</td><td>{{b.tipo}}</td><td>{{b.cantidadSolicitada}} {{b.unidad}}</td><td><span class="admin-status">{{b.estado}}</span></td></tr>}
-        @empty{<tr><td colspan="4">Sin recursos</td></tr>}</tbody></table></div>
+       <div class="admin-table-wrap e2-scroll"><table class="admin-table e2-table e2-resource-table">
+        <thead><tr><th>Recurso</th><th>Solicitado / entregado</th><th>Estado</th><th>Entrega y recojo</th><th>Retorno</th></tr></thead>
+        <tbody>@for(b of d.bienes;track b.solicitudRecursoId){
+         <tr><td class="e2-wrap-cell"><strong>{{b.nombre}}</strong><span class="e2-subline">{{nombreTipoRecurso(b)}} @if(b.codigo){ · {{b.codigo}}}</span></td>
+          <td><strong>{{b.cantidadSolicitada}} {{b.unidad}}</strong><span class="e2-subline">Entregado: {{b.cantidadEntregada ?? (b.estado==='SOLICITADO'?0:'—')}} {{b.unidad}}</span></td>
+          <td><span class="admin-status">{{etiquetaRecurso(b.estado)}}</span></td>
+          <td class="e2-wrap-cell">
+           @if(b.observacionEntrega){<span class="e2-subline">Entrega: {{b.observacionEntrega}}</span>}
+           @if(b.observacionRecepcion){<span class="e2-subline">Recojo: {{b.observacionRecepcion}}</span>}
+           @if(!b.observacionEntrega&&!b.observacionRecepcion){<span class="e2-subline">—</span>}
+          </td>
+          <td class="e2-wrap-cell">
+           @if(b.resultadoDeclarado){<span class="e2-subline">{{etiquetaRecurso(b.resultadoDeclarado)}} · {{b.observacion||'Sin observación'}}</span>}
+           @if(b.resultadoValidado){<span class="e2-subline">Inspección: {{etiquetaRecurso(b.resultadoValidado)}}</span>}
+           @if(resumenRendicion(b,false)){<span class="e2-subline">Declarado: {{resumenRendicion(b,false)}}</span>}
+           @if(resumenRendicion(b,true)){<span class="e2-subline">Verificado: {{resumenRendicion(b,true)}}</span>}
+           @else if(b.cantidadDevueltaValidada!=null){<span class="e2-subline">Devuelto: {{b.cantidadDevueltaValidada}} {{b.unidad}}</span>}
+           @if(b.observacionValidacion){<span class="e2-subline">Observación: {{b.observacionValidacion}}</span>}
+           @if(!b.resultadoDeclarado&&!b.resultadoValidado&&b.cantidadDevueltaValidada==null){<span class="e2-subline">—</span>}
+          </td>
+         </tr>
+        }@empty{<tr><td colspan="5" class="e2-empty-row">Sin recursos solicitados</td></tr>}</tbody>
+       </table></div>
       }@else{
-       <div class="desco-record-grid e2-resource-cards">@for(b of d.bienes;track b.solicitudRecursoId){<app-record-card><header><strong>{{b.nombre}}</strong><span class="admin-status">{{b.estado}}</span></header><dl><div><dt>Tipo</dt><dd>{{b.tipo}}</dd></div><div><dt>Cantidad</dt><dd>{{b.cantidadSolicitada}} {{b.unidad}}</dd></div></dl></app-record-card>}</div>
+       <div class="desco-record-grid e2-resource-cards">
+        @for(b of d.bienes;track b.solicitudRecursoId){
+         <app-record-card density="compact">
+          <header><strong>{{b.nombre}}</strong><span class="admin-status">{{etiquetaRecurso(b.estado)}}</span></header>
+          <span class="e2-subline">{{nombreTipoRecurso(b)}} @if(b.codigo){ · {{b.codigo}}}</span>
+          <dl><div><dt>Solicitado</dt><dd>{{b.cantidadSolicitada}} {{b.unidad}}</dd></div><div><dt>Entregado</dt><dd>{{b.cantidadEntregada ?? (b.estado==='SOLICITADO'?0:'—')}} {{b.unidad}}</dd></div>
+           @if(b.observacionEntrega){<div class="catalog-wide"><dt>Condición de entrega</dt><dd>{{b.observacionEntrega}}</dd></div>}
+           @if(b.observacionRecepcion){<div class="catalog-wide"><dt>Condición de recojo</dt><dd>{{b.observacionRecepcion}}</dd></div>}
+           @if(b.resultadoDeclarado){<div class="catalog-wide"><dt>Retorno declarado</dt><dd>{{etiquetaRecurso(b.resultadoDeclarado)}} · {{b.observacion}}</dd></div>}
+           @if(b.resultadoValidado){<div><dt>Inspección</dt><dd>{{etiquetaRecurso(b.resultadoValidado)}}</dd></div>}
+           @if(resumenRendicion(b,false)){<div class="catalog-wide"><dt>Desglose declarado</dt><dd>{{resumenRendicion(b,false)}}</dd></div>}
+           @if(resumenRendicion(b,true)){<div class="catalog-wide"><dt>Desglose verificado</dt><dd>{{resumenRendicion(b,true)}}</dd></div>}
+           @else if(b.cantidadDevueltaValidada!=null){<div><dt>Devuelto</dt><dd>{{b.cantidadDevueltaValidada}} {{b.unidad}}</dd></div>}
+           @if(b.observacionValidacion){<div class="catalog-wide"><dt>Observación de inspección</dt><dd>{{b.observacionValidacion}}</dd></div>}
+          </dl>
+         </app-record-card>
+        }@empty{<p class="e2-subline">Sin recursos solicitados</p>}
+       </div>
       }
     }
    </section>
@@ -165,22 +231,45 @@
   }
   @if(activeTab()==='seguimiento'){
    <section class="admin-surface e2-panel mt-3">
-    <div class="admin-section-header"><h2>Seguimiento en campo</h2><div class="e2-actions">
-     @if(d.estado==='APROBADA'){<button *appPermission="'SALIDAS_EDITAR'" type="button" class="admin-primary-button" [disabled]="saving()||hasUndeliveredGoods(d)" (click)="iniciar()">Iniciar salida</button>}
+    <div class="admin-section-header"><h2>{{modoCampo?'Atenciones en campo':'Seguimiento y retorno'}}</h2><div class="e2-actions">
+     @if(puedeIncorporar){<button type="button" class="admin-secondary-button" [disabled]="saving()" (click)="abrirAdicional()"><fa-icon [icon]="addIcon"/> Añadir predio</button>}
 
-     @if(d.estado==='EN_EJECUCION'){<button *appPermission="'VISITAS_EDITAR'" class="e2-add-action" type="button" (click)="openOperation('visita')"><span class="e2-add-symbol"><fa-icon [icon]="addIcon" /></span>Nueva visita</button>}
-     @if(d.estado==='EN_EJECUCION'){<button *appPermission="'SALIDAS_EDITAR'" class="admin-secondary-button" type="button" (click)="openOperation('retorno')">Registrar retorno</button>}
-     @if(d.estado==='EN_RETORNO'){<button *appPermission="'SALIDAS_CONFIRMAR'" class="admin-primary-button" type="button" (click)="openOperation('inspeccion')">Inspeccionar</button>}
-     @if(d.estado==='EN_RETORNO'&&!d.fechaFinPrevista){<button *appPermission="'SALIDAS_EDITAR'" class="admin-secondary-button" type="button" (click)="openOperation('fecha')">Regularizar fecha</button>}
-     @if(d.estado==='EN_RETORNO'){<button *appPermission="'SALIDAS_CONFIRMAR'" type="button" class="admin-secondary-button" [disabled]="saving()||!d.fechaFinPrevista||hasPendingInspection(d)" (click)="cerrar()">Cerrar salida</button>}
+     @if(accionesCampo&&!modoCampo&&esParticipante&&d.estado==='EN_EJECUCION'){<button *appPermission="'VISITAS_EDITAR'" class="e2-add-action" type="button" (click)="openOperation('visita')"><span class="e2-add-symbol"><fa-icon [icon]="addIcon" /></span>Nueva visita</button>}
+     @if(puedeRetornar&&d.estado==='EN_RETORNO'&&!d.fechaFinPrevista){<button *appPermission="'SALIDAS_EDITAR'" class="admin-secondary-button" type="button" (click)="openOperation('fecha')">Regularizar fecha</button>}
+     @if(!soloConsulta&&!modoCampo&&accesoCampo&&esParticipante&&['APROBADA','EN_EJECUCION'].includes(d.estado)){
+       <a class="admin-primary-button" [routerLink]="['/gestion-tecnica/visitas/ejecucion',id]">Trabajo en campo</a>
+     }
     </div></div>
+    @if(modoCampo&&d.estado==='APROBADA'&&hasUndeliveredGoods(d)){
+      <p class="e2-subline">Pendiente de entrega de recursos. Inicia la salida cuando se confirme la entrega.</p>
+    }
+    @if(modoCampo){
+      <div class="desco-record-grid e2-field-destinations">
+        @for(x of d.destinos;track x.destinoId){
+          <app-record-card layout="catalog" density="compact" [class.e2-field-selected]="x.destinoId===destinoId">
+            <header class="catalog-header--stacked"><div class="catalog-title"><h3>{{predioNombre(x.predioId)}}</h3></div><app-status-badge [label]="visitaActiva(x.destinoId)?'En atención':visitaTerminada(x.destinoId)?'Atendido':'Pendiente'" [tone]="visitaActiva(x.destinoId)?'info':visitaTerminada(x.destinoId)?'success':'neutral'"/></header>
+            <dl><div class="catalog-wide"><dt>Actividad prevista</dt><dd>{{x.actividadPrevista||x.referencia||'Sin actividad indicada'}}</dd></div></dl>
+            <footer class="admin-row-actions">
+              @if(puedeRuta(x.predioId)){<button type="button" class="admin-secondary-button" (click)="comoLlegar(x.predioId)">Cómo llegar</button>}
+              @if(visitaActiva(x.destinoId);as visita){
+                <a class="admin-primary-button" [routerLink]="['/gestion-tecnica/visitas',visita.visitaId]" [queryParams]="{origen:'campo',salidaId:id}">Continuar atención</a>
+              }@else{ @if(visitaTerminada(x.destinoId);as visita){
+                <a class="admin-secondary-button" [routerLink]="['/gestion-tecnica/visitas',visita.visitaId]" [queryParams]="{origen:'campo',salidaId:id}">Ver atención</a>
+              }@else if(d.estado==='EN_EJECUCION'&&esParticipante&&x.predioId){
+                <button *appPermission="'VISITAS_EDITAR'" type="button" class="admin-primary-button" [disabled]="saving()" (click)="prepararVisita(x.destinoId,x.actividadPrevista)">Iniciar visita</button>
+              }}
+            </footer>
+          </app-record-card>
+        }
+      </div>
+    }
     <div class="admin-table-wrap e2-scroll"><table class="admin-table e2-table"><thead><tr><th>Visita</th><th>Predio</th><th>Inicio / fin</th><th>Actividad realizada</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
-     @for(v of d.visitas;track v.visitaId){<tr><td>{{v.tipoVisita||('Visita #'+v.visitaId)}}</td><td>#{{v.predioId}}</td><td>{{v.fechaInicio|date:'dd/MM/yyyy HH:mm'}}<br/>{{v.fechaFin ? (v.fechaFin|date:'dd/MM/yyyy HH:mm') : 'Sin finalizar'}}</td><td class="e2-wrap-cell">{{v.resumen || 'Sin resumen registrado'}}@if(v.recomendaciones){<p>{{v.recomendaciones}}</p>}</td><td>{{v.estado}}</td><td><div class="admin-row-actions">
-      <a class="admin-icon-button" title="Ver visita" [routerLink]="['/gestion-tecnica/visitas',v.visitaId]">↗</a>
-      @if(d.estado==='EN_EJECUCION'&&v.estado==='INICIADA'&&v.predioId){
+     @for(v of d.visitas;track v.visitaId){<tr><td>{{v.tipoVisita||('Visita #'+v.visitaId)}}</td><td>{{predioNombre(v.predioId)}}</td><td>{{v.fechaInicio|date:'dd/MM/yyyy HH:mm'}}<br/>{{v.fechaFin ? (v.fechaFin|date:'dd/MM/yyyy HH:mm') : 'Sin finalizar'}}</td><td class="e2-wrap-cell">{{v.resumen || 'Sin resumen registrado'}}@if(v.recomendaciones){<p>{{v.recomendaciones}}</p>}</td><td>{{v.estado}}</td><td><div class="admin-row-actions">
+      <a class="admin-icon-button" title="Ver visita" [routerLink]="['/gestion-tecnica/visitas',v.visitaId]" [queryParams]="modoCampo?{origen:'campo',salidaId:id}:null">↗</a>
+      @if(accionesCampo&&d.estado==='EN_EJECUCION'&&v.estado==='INICIADA'&&v.predioId){
        <a class="admin-icon-button" title="Gestión productiva" [routerLink]="['/gestion-tecnica/gestion-productiva/predios',v.predioId,'parcelas']">☘</a>}
       @if(convenioId&&v.predioId){<a class="admin-icon-button" title="Plantas de esta visita" [routerLink]="['/convenios/apappss/plantas',v.predioId]" [queryParams]="{convenioId:convenioId,visitaId:v.visitaId}">♧</a>}
-      @if(d.estado==='EN_EJECUCION'&&v.estado==='INICIADA'){<button *appPermission="'VISITAS_CONFIRMAR'" class="admin-icon-button" type="button" title="Finalizar visita" (click)="visitaFinalizar=v.visitaId;openOperation('finalizar')">✓</button>}
+      @if(accionesCampo&&!modoCampo&&esParticipante&&d.estado==='EN_EJECUCION'&&v.estado==='INICIADA'){<button *appPermission="'VISITAS_CONFIRMAR'" class="admin-icon-button" type="button" title="Finalizar visita" (click)="visitaFinalizar=v.visitaId;openOperation('finalizar')">✓</button>}
      </div></td></tr>}@empty{<tr><td colspan="6">Sin visitas</td></tr>}</tbody></table></div>
    </section>
   }
@@ -193,36 +282,22 @@
   }
   @if(activeTab()==='documentos'){
    <section class="admin-surface e2-panel mt-3">
-    <div class="admin-section-header"><h2>Documentos</h2><div class="e2-actions">
-     <a class="admin-secondary-button" routerLink="/documentos-evidencias/salidas">Mis documentos</a>
-     @if(d.estado==='SOLICITADA'){
+    <div class="admin-section-header"><div class="e2-section-heading"><h2>Documentos</h2><span class="e2-section-total">{{documentos().length}} archivos</span></div><div class="e2-actions">
+     @if(!soloConsulta){<a class="admin-secondary-button" routerLink="/documentos-evidencias/salidas">Mis documentos</a>}
+     @if(puedeModificarDocumentos&&d.estado==='SOLICITADA'){
       <button *appPermission="'SALIDAS_EDITAR'" type="button" class="admin-secondary-button" [disabled]="documentosBusy()" (click)="generarWord()">Generar Word</button>
 
      }
+     @if(puedeAdjuntarDocumento){
+      <button *appPermission="'SALIDAS_EDITAR'" class="admin-primary-button" type="button" [disabled]="documentosBusy()" (click)="abrirDocumentoModal()"><fa-icon [icon]="addIcon"/> Adjuntar archivo</button>
+     }
     </div></div>
-    @if(d.estado==='SOLICITADA'||['APROBADA','EN_EJECUCION','EN_RETORNO'].includes(d.estado)){
-     <div *appPermission="'SALIDAS_EDITAR'" class="e2-document-uploader">
-      <app-e3-file-dropzone
-       [title]="d.estado==='SOLICITADA'?'Solicitud firmada':'Documento o imagen'"
-       [files]="documentoPorAdjuntar()" [multiple]="false" [maxFiles]="1" [maxSizeMb]="25"
-       [accept]="d.estado==='SOLICITADA'?'.pdf,.doc,.docx,.jpg,.jpeg,.png,.webp':'.pdf,.doc,.docx,.xlsx,.jpg,.jpeg,.png,.webp'"
-       [fileTypesHint]="d.estado==='SOLICITADA'?'PDF, Word o imágenes':'PDF, Word, Excel o imágenes'"
-       [disabled]="documentosBusy()" [uploading]="documentosBusy()"
-       (filesChange)="seleccionarDocumento($event)" (invalid)="documentoError.set($event)" />
-      @if(documentoError()){<div class="admin-inline-error" role="alert">{{documentoError()}}</div>}
-      <div class="e2-document-uploader__actions">
-       <button type="button" class="admin-primary-button" [disabled]="documentosBusy()||documentoPorAdjuntar().length===0"
-         (click)="adjuntarDocumento(d.estado==='SOLICITADA'?'SOLICITUD_FIRMADA':'EVIDENCIA_SALIDA')">
-        @if(documentosBusy()){<span class="loading loading-spinner loading-sm"></span> Guardando…}
-        @else{<fa-icon [icon]="addIcon"/> Subir archivo}
-       </button>
-      </div>
-     </div>
-    }
     <div class="e2-viewbar e2-document-toolbar"><div class="admin-field e2-filter"><label for="e2DocBuscar">Buscar archivo</label><input id="e2DocBuscar" class="admin-input" [ngModel]="docsSearch()" (ngModelChange)="docsSearch.set($event)" placeholder="Nombre de archivo" /></div>
       <app-list-view-switch class="technical-view-switch" appearance="segmented" label="Vista de documentos" [view]="vistaDocumentos==='tabla'?'table':'cards'" (viewChange)="vistaDocumentos=$event==='table'?'tabla':'tarjetas'" /></div>
     @if(documentosBusy()){<div class="e2-inline-progress"><span class="loading loading-spinner loading-sm"></span> Guardando archivo…</div>}
-    @if(vistaDocumentos==='tabla'){
+    @if(!documentosFiltrados().length){
+      <app-empty-state [icon]="documentoIcon" [title]="documentos().length?'Sin resultados':'Sin documentos'" [message]="documentos().length?'Prueba con otro nombre de archivo.':'Todavía no hay archivos registrados.'" />
+    }@else if(vistaDocumentos==='tabla'){
      <div class="admin-table-wrap e2-scroll"><table class="admin-table e2-table"><thead><tr><th>Archivo</th><th>Tipo</th><th>Fecha</th><th class="text-right">Acción</th></tr></thead><tbody>
       @for(f of documentosFiltrados();track f.archivoId){<tr><td class="e2-wrap-cell">{{f.nombreOriginal}}</td><td>{{f.tipo.replaceAll('_',' ')}}</td><td>{{f.fechaCarga|date:'dd/MM/yyyy HH:mm'}}</td><td class="text-right"><button class="admin-secondary-button" type="button" (click)="archivos.descargar(f)">Descargar</button></td></tr>}
       @empty{<tr><td colspan="4">Sin documentos</td></tr>}</tbody></table></div>
@@ -232,7 +307,7 @@
    </section>
   }
   @if(activeTab()==='evidencias'){
-   @if(puedeVerEvidencias()){<section class="mt-3"><app-evidence-panel title="Evidencias de la salida" [readOnly]="d.estado==='CERRADA'" [context]="{tipo:'SALIDA',id:d.salidaId}" /></section>}
+   @if(puedeVerEvidencias()){<section class="mt-3"><app-evidence-panel title="Evidencias de la salida" [readOnly]="evidenciasSoloLectura" [context]="{tipo:'SALIDA',id:d.salidaId}" /></section>}
   }
   @if(editable()&&['resumen','destinos','recursos','participantes'].includes(activeTab())){
    <footer *appPermission="'SALIDAS_EDITAR'" class="e2-global-footer admin-surface mt-3">
@@ -245,6 +320,24 @@
   </div>
  }
 </div>
+<app-modal-shell #documentoModal title="Adjuntar archivo" eyebrow="Documentos" [icon]="documentoIcon" [busy]="documentosBusy()" size="normal" (closed)="limpiarDocumentoModal()">
+ <div class="e2-document-form">
+  <app-e3-file-dropzone
+   [title]="tipoDocumentoAdjunto==='SOLICITUD_FIRMADA'?'Solicitud firmada':'Documento o imagen'"
+   [files]="documentoPorAdjuntar()" [multiple]="false" [maxFiles]="1" [maxSizeMb]="25"
+   [accept]="tipoDocumentoAdjunto==='SOLICITUD_FIRMADA'?'.pdf,.doc,.docx,.jpg,.jpeg,.png,.webp':'.pdf,.doc,.docx,.xlsx,.jpg,.jpeg,.png,.webp'"
+   [fileTypesHint]="tipoDocumentoAdjunto==='SOLICITUD_FIRMADA'?'PDF, Word o imágenes':'PDF, Word, Excel o imágenes'"
+   [disabled]="documentosBusy()" [uploading]="documentosBusy()"
+   (filesChange)="seleccionarDocumento($event)" (invalid)="documentoError.set($event)" />
+  @if(documentoError()){<div class="admin-inline-error" role="alert">{{documentoError()}}</div>}
+ </div>
+ <div modalActions class="e2-actions">
+  <button class="admin-secondary-button" type="button" [disabled]="documentosBusy()" (click)="documentoModal.requestClose()">Cancelar</button>
+  <button class="admin-primary-button" type="button" [disabled]="!puedeAdjuntarDocumento||documentosBusy()||!documentoPorAdjuntar().length" (click)="adjuntarDocumento(tipoDocumentoAdjunto)">
+   @if(documentosBusy()){<span class="loading loading-spinner loading-sm"></span> Guardando…}@else{<fa-icon [icon]="addIcon"/> Subir archivo}
+  </button>
+ </div>
+</app-modal-shell>
 <app-modal-shell #generalModal title="Editar información general" eyebrow="Gestión técnica" [icon]="editIcon" [busy]="saving()" size="normal">
  <div class="admin-form-grid">
   <label class="admin-field"><span class="admin-field-label">Objetivo</span><input class="admin-input" maxlength="180" [(ngModel)]="general.nombre" /></label>
@@ -258,14 +351,189 @@
   <button class="admin-primary-button" type="button" [disabled]="saving()||!general.nombre.trim()||!general.motivo||!general.inicio||!general.fin" (click)="guardarGeneral()">Aceptar</button>
  </div>
 </app-modal-shell>
+<app-modal-shell #recursosModal [title]="tituloOperacionRecursos()" eyebrow="Gestión técnica · Recursos" [icon]="checkIcon" [busy]="saving()" size="wide" (closed)="limpiarOperacionRecursos()">
+ <div class="e2-resource-operation">
+  @if(detail();as d){
+   <div class="e2-operation-context"><div><span class="e2-subline">Salida #{{d.salidaId}}</span><strong>{{d.nombre}}</strong></div><app-status-badge [label]="estadoSalidaTexto(d.estado)" [tone]="estadoSalidaTono(d.estado)" /></div>
+  }
+  @if(errorOperacion();as mensaje){<div class="admin-inline-error" role="alert">{{mensaje}}</div>}
+  <fieldset class="e2-resource-fields" [disabled]="saving()">
+   @if(operation()==='entrega'){
+    <div class="e2-resource-intro"><p class="e2-resource-instruction">Registra la entrega física y las condiciones de los recursos antes del recojo.</p><span class="e2-subline">{{recursosPorEntregar().length}} pendientes</span></div>
+    <div class="e2-return-grid">
+     @for(b of recursosPorEntregar();track b.solicitudRecursoId){
+      <app-record-card density="compact">
+       <header><strong>{{b.nombre}}</strong><span>{{nombreTipoRecurso(b)}}</span></header>
+       <dl class="e2-return-facts"><div><dt>Cantidad a entregar</dt><dd>{{b.cantidadSolicitada}} {{b.unidad}}</dd></div><div><dt>Identificación</dt><dd>{{b.codigo||'—'}}</dd></div></dl>
+       <label class="admin-field">Condición de entrega (obligatoria)
+        <textarea class="admin-textarea" rows="3" maxlength="500" [ngModel]="observacionEntrega()[b.solicitudRecursoId]||''" (ngModelChange)="observacionDeEntrega(b.solicitudRecursoId,$event)" [placeholder]="b.bienId?'Estado físico y funcionamiento':'Cantidad, presentación y condición del suministro'"></textarea>
+       </label>
+      </app-record-card>
+     }@empty{<p class="e2-subline">No hay recursos pendientes de entrega.</p>}
+    </div>
+   }
+   @if(operation()==='recepcion'){
+    <p class="e2-resource-instruction">Comprueba las cantidades recibidas y registra la condición inicial de cada recurso antes de iniciar la salida.</p>
+    <div class="e2-return-grid">
+     @for(x of detail()?.bienes||[];track x.solicitudRecursoId){
+      <app-record-card density="compact"><header><strong>{{x.nombre}}</strong><span>{{nombreTipoRecurso(x)}}</span></header>
+       <dl class="e2-return-facts"><div><dt>Cantidad entregada</dt><dd>{{x.cantidadEntregada??x.cantidadSolicitada}} {{x.unidad}}</dd></div><div><dt>Condición de entrega</dt><dd>{{x.observacionEntrega||'Sin observación'}}</dd></div></dl>
+       @if(!convenioId||x.bienId){<label class="admin-field">Condición al recibir (obligatoria)<textarea class="admin-textarea" rows="3" maxlength="500" [disabled]="saving()" [ngModel]="recepcion()[x.solicitudRecursoId]||''" (ngModelChange)="changeRecepcion(x.solicitudRecursoId,$event)" placeholder="Describe la condición y presentación al recibirlo"></textarea></label>}
+       @else{<p class="e2-subline">Verifica físicamente la cantidad y presentación del suministro.</p>}
+      </app-record-card>
+     }@empty{<p class="e2-subline">No se solicitaron recursos.</p>}
+    </div>
+
+   }
+   @if(operation()==='retorno'||operation()==='inspeccion'){
+    @if(detail();as d){
+     @if(operation()==='retorno'){
+      <dl class="e2-facts"><div><dt>Fin previsto</dt><dd>{{(d.fechaFinPrevista|date:'dd/MM/yyyy HH:mm')||'—'}}</dd></div><div><dt>Inicio real</dt><dd>{{(d.fechaInicioReal|date:'dd/MM/yyyy HH:mm')||'—'}}</dd></div></dl>
+      <p class="e2-subline">El fin real se registrará al confirmar. Puedes finalizar antes o después de lo previsto.</p>
+      @if(visitasAbiertas(d)){<div class="admin-inline-error" role="alert">Finaliza las visitas abiertas antes de registrar el retorno.</div>}
+      @if(destinosSinFinalizar(d)){<label class="admin-field">Justificación de destinos sin atención *<textarea class="admin-textarea" [(ngModel)]="justificacionSinVisita" rows="2" maxlength="1200"></textarea></label>}
+     }
+     <div class="e2-return-grid">
+      @for(x of recursosPorRendir();track x.solicitudRecursoId){
+       <app-record-card density="compact">
+        <header><strong>{{x.nombre}}</strong><span>{{nombreTipoRecurso(x)}} · {{x.unidad}}</span></header>
+        @if(x.bienId){<p class="e2-subline">Estado inicial: {{x.observacionRecepcion||x.observacionEntrega||'Sin registro previo'}}</p>}
+        @if(operation()==='inspeccion'){<p class="e2-subline">Declaración: {{x.resultadoDeclarado?etiquetaRecurso(x.resultadoDeclarado):'—'}} · {{x.cantidadDevueltaDeclarada??'—'}} {{x.unidad}}. {{x.observacion||''}}</p>@if(resumenRendicion(x,false)){<p class="e2-subline">{{resumenRendicion(x,false)}}</p>}}
+        @if(x.suministroId){<dl class="e2-return-facts"><div><dt>Entregado</dt><dd>{{x.cantidadEntregada??x.cantidadSolicitada}} {{x.unidad}}</dd></div><div><dt>Consumo registrado</dt><dd>{{x.cantidadConsumida??0}} {{x.unidad}}</dd></div><div><dt>Saldo a rendir</dt><dd>{{saldoRecurso(x)}} {{x.unidad}}</dd></div></dl>}
+        @if(operation()==='retorno'){
+         @if(x.suministroId&&saldoRecurso(x)===0){
+          <p class="e2-subline">Todo el saldo ya fue registrado como consumido. No hay devolución pendiente.</p>
+         }@else{
+          <label class="admin-field">{{x.suministroId&&(x.cantidadConsumida??0)>0?'¿Usaste el saldo restante?':'¿Utilizaste el recurso?'}}
+           <select class="admin-select" [ngModel]="guiada(x).uso" (ngModelChange)="cambiarUso(x,$event)">
+            <option value="">Selecciona una opción</option><option value="SI">Sí, lo utilicé</option><option value="NO">No lo utilicé</option>
+           </select>
+          </label>
+          @if(guiada(x).uso){
+           @if(x.suministroId){
+            <label class="admin-field">¿Qué cantidad devuelves?
+             <select class="admin-select" [ngModel]="guiada(x).devolucion" (ngModelChange)="cambiarDevolucion(x,$event)">
+              <option value="">Selecciona una opción</option><option value="TODO">Todo el saldo ({{saldoRecurso(x)}} {{x.unidad}})</option>
+              @if(parcialPosible(x,saldoRecurso(x))){<option value="PARTE">Una parte</option>}
+              <option value="NADA">Nada</option>
+             </select>
+            </label>
+            @if(guiada(x).devolucion==='PARTE'){
+             <label class="admin-field">Cantidad devuelta ({{x.unidad}})
+              <input class="admin-input" type="number" [min]="paso(x)" [max]="maxParcial(x,saldoRecurso(x))" [step]="paso(x)" [attr.aria-invalid]="!parcialValida(x,guiada(x).devuelta,saldoRecurso(x))" [ngModel]="guiada(x).devuelta" (ngModelChange)="cambiarDevueltaGuiada(x,$event)" />
+             </label>
+             @if(!parcialValida(x,guiada(x).devuelta,saldoRecurso(x))){<p class="e2-return-warning">Ingresa entre {{paso(x)}} y {{maxParcial(x,saldoRecurso(x))}} {{x.unidad}}. {{unidadEntera(x)?'Solo enteros.':'Hasta 3 decimales.'}}</p>}
+            }
+            @if(devueltaGuiada(x)!==null){
+             @if((devueltaGuiada(x)??0)>0){
+              <label class="admin-field">¿En qué estado lo devuelves?
+               <select class="admin-select" [ngModel]="guiada(x).condicion" (ngModelChange)="cambiarCondicion(x,$event)">
+                <option value="">Selecciona la condición</option><option value="APTO">Todo en buen estado</option><option value="DANADO">Todo dañado o no apto</option>
+                @if(parcialPosible(x,devueltaGuiada(x)!)){<option value="MIXTO">Parte en buen estado y parte dañada</option>}
+               </select>
+              </label>
+              @if(guiada(x).condicion==='MIXTO'){
+               <label class="admin-field">Cantidad dañada ({{x.unidad}})
+                <input class="admin-input" type="number" [min]="paso(x)" [max]="maxParcial(x,devueltaGuiada(x)!)" [step]="paso(x)" [attr.aria-invalid]="!parcialValida(x,guiada(x).danada,devueltaGuiada(x)!)" [ngModel]="guiada(x).danada" (ngModelChange)="cambiarDanadaGuiada(x,$event)" />
+               </label>
+               @if(!parcialValida(x,guiada(x).danada,devueltaGuiada(x)!)){<p class="e2-return-warning">Ingresa entre {{paso(x)}} y {{maxParcial(x,devueltaGuiada(x)!)}} {{x.unidad}}.</p>}
+              }
+             }
+             @if(noDevueltaGuiada(x)>0){
+              @if(guiada(x).uso==='SI'){
+               <label class="admin-field">¿Qué ocurrió con lo no devuelto ({{noDevueltaGuiada(x)}} {{x.unidad}})?
+                <select class="admin-select" [ngModel]="guiada(x).destino" (ngModelChange)="cambiarDestino(x,$event)">
+                 <option value="">Selecciona una opción</option><option value="CONSUMIDO">Se consumió</option><option value="FALTANTE">No se pudo devolver (faltante)</option>
+                 @if(parcialPosible(x,noDevueltaGuiada(x))){<option value="MIXTO">Parte consumida y parte faltante</option>}
+                </select>
+               </label>
+               @if(guiada(x).destino==='MIXTO'){
+                <label class="admin-field">Cantidad consumida ({{x.unidad}})
+                 <input class="admin-input" type="number" [min]="paso(x)" [max]="maxParcial(x,noDevueltaGuiada(x))" [step]="paso(x)" [attr.aria-invalid]="!parcialValida(x,guiada(x).consumo,noDevueltaGuiada(x))" [ngModel]="guiada(x).consumo" (ngModelChange)="cambiarConsumoGuiado(x,$event)" />
+                </label>
+                @if(!parcialValida(x,guiada(x).consumo,noDevueltaGuiada(x))){<p class="e2-return-warning">Ingresa entre {{paso(x)}} y {{maxParcial(x,noDevueltaGuiada(x))}} {{x.unidad}}.</p>}
+               }
+              }@else{<p class="e2-subline">Lo no utilizado ni devuelto se registrará como faltante ({{noDevueltaGuiada(x)}} {{x.unidad}}).</p>}
+             }
+            }
+           }@else{
+            <label class="admin-field">¿Cómo devuelves el bien?
+             <select class="admin-select" [ngModel]="resultadoDeclarado()[x.solicitudRecursoId]||''" (ngModelChange)="changeDeclarado(x.solicitudRecursoId,$event)">
+              <option value="">Selecciona una opción</option><option value="CONFORME">Devuelto en buen estado</option><option value="DANADO">Devuelto dañado</option><option value="FALTANTE">No devuelto</option>
+             </select>
+            </label>
+           }
+           @if((x.suministroId&&desglose(x))||(!x.suministroId&&resultadoDeclarado()[x.solicitudRecursoId])){
+            <label class="admin-field">{{x.suministroId?(devueltaGuiada(x)===0?'Motivo del consumo o faltante *':noDevueltaGuiada(x)>0?'Condición de devolución y motivo de lo no devuelto *':'Describe la condición de devolución *'):(resultadoDeclarado()[x.solicitudRecursoId]==='FALTANTE'?'Motivo de no devolución *':'Describe la condición de devolución *')}}
+             <textarea class="admin-textarea" rows="2" maxlength="460" [ngModel]="observacionesBien()[x.solicitudRecursoId]||''" (ngModelChange)="changeObservacionBien(x.solicitudRecursoId,$event)" placeholder="Registra cómo queda el recurso y cualquier observación"></textarea>
+            </label>
+           }
+          }
+         }
+        }@else{
+         @if(x.suministroId){
+          <p class="e2-subline">Verifica las cantidades físicas. {{unidadEntera(x)?'Solo enteros.':'Hasta 3 decimales.'}}</p>
+          <label class="admin-field">Cantidad devuelta verificada ({{x.unidad}})
+           <input class="admin-input" type="number" min="0" [max]="maxDevueltaInspeccion(x)" [step]="paso(x)" [attr.aria-invalid]="!cantidadInspeccionValida(x,cantidadesDevueltas()[x.solicitudRecursoId],maxDevueltaInspeccion(x))" [ngModel]="cantidadesDevueltas()[x.solicitudRecursoId]" (ngModelChange)="changeCantidad(x.solicitudRecursoId,$event)" />
+          </label>
+          <label class="admin-field">De lo devuelto, cantidad dañada ({{x.unidad}})
+           <input class="admin-input" type="number" min="0" [max]="maxDanadaInspeccion(x)" [step]="paso(x)" [attr.aria-invalid]="!cantidadInspeccionValida(x,cantidadesDanadas()[x.solicitudRecursoId],maxDanadaInspeccion(x))" [ngModel]="cantidadesDanadas()[x.solicitudRecursoId]" (ngModelChange)="changeDanada(x.solicitudRecursoId,$event)" />
+          </label>
+          <label class="admin-field">Consumo adicional verificado ({{x.unidad}})
+           <input class="admin-input" type="number" min="0" [max]="maxConsumoInspeccion(x)" [step]="paso(x)" [attr.aria-invalid]="!cantidadInspeccionValida(x,consumosAdicionales()[x.solicitudRecursoId],maxConsumoInspeccion(x))" [ngModel]="consumosAdicionales()[x.solicitudRecursoId]" (ngModelChange)="changeConsumo(x,$event)" />
+          </label>
+          @if(!desglose(x)){<p class="e2-return-warning" role="alert">Revisa las cantidades: no pueden superar el saldo ni fraccionar unidades enteras.</p>}
+         }@else{
+          <label class="admin-field">Estado verificado<select class="admin-select" [ngModel]="resultadoInspeccion()[x.solicitudRecursoId]" (ngModelChange)="changeInspeccion(x.solicitudRecursoId,$event)">
+           <option value="CONFORME">Devuelto en buen estado</option><option value="DANADO">Devuelto dañado</option><option value="FALTANTE">No devuelto</option>
+          </select></label>
+         }
+         <label class="admin-field">{{motivoNecesario(x)?'Motivo del uso, daño o faltante *':'Observación de inspección'}}
+          <textarea class="admin-textarea" rows="2" maxlength="500" [ngModel]="observacionesInspeccion()[x.solicitudRecursoId]||''" (ngModelChange)="changeObservacionInspeccion(x.solicitudRecursoId,$event)"></textarea>
+         </label>
+        }
+        @if(x.suministroId){@if(desglose(x);as r){
+         <dl class="e2-return-facts e2-return-summary"><div><dt>Consumido adicional</dt><dd>{{r.consumoAdicional}} {{x.unidad}}</dd></div><div><dt>Devuelto apto</dt><dd>{{r.cantidadApta}} {{x.unidad}}</dd></div><div><dt>Devuelto dañado</dt><dd>{{r.danada}} {{x.unidad}}</dd></div><div><dt>Faltante</dt><dd>{{r.faltante}} {{x.unidad}}</dd></div></dl>
+        }}
+       </app-record-card>
+      }@empty{<p class="e2-subline">Sin recursos por rendir.</p>}
+     </div>
+     @if(operation()==='retorno'){
+      <label class="admin-field">Observación general *<textarea class="admin-textarea" [(ngModel)]="observacionGeneral" maxlength="1500" rows="2"></textarea></label>
+  
+     }@else{
+      <label class="admin-field">Observación de inspección<textarea class="admin-textarea" [(ngModel)]="observacionInspeccion" maxlength="1200" rows="2"></textarea></label>
+  
+     }
+    }
+   }
+  </fieldset>
+ </div>
+ <div modalActions class="e2-resource-footer">
+  <button type="button" class="admin-secondary-button" [disabled]="saving()" (click)="closeOperation()">Cancelar</button>
+  @if(operation()==='entrega'){
+   <button type="button" class="admin-primary-button" [disabled]="saving()||!entregaCompleta()" (click)="entregar()"><fa-icon [icon]="checkIcon" /> Registrar entrega</button>
+  }
+  @if(operation()==='recepcion'){
+   <button type="button" class="admin-primary-button" [disabled]="saving()||!recepcionCompleta()" (click)="confirmarRecepcion()">Confirmar e iniciar</button>
+  }
+  @if(operation()==='retorno'){
+   @if(detail();as d){<button type="button" class="admin-primary-button" [disabled]="!puedeConfirmarRetorno(d)" (click)="retornar()">Confirmar finalización</button>}
+  }
+  @if(operation()==='inspeccion'){
+   <button type="button" class="admin-primary-button" [disabled]="saving()||!rendicionCompleta(true)" (click)="inspeccionar()">Registrar inspección</button>
+  }
+ </div>
+</app-modal-shell>
 <dialog #operationDialog class="modal desco-modal" (cancel)="$event.preventDefault();closeOperation()" aria-labelledby="gt-operativa-detail-operativa-detail-dialog-title-1">
  <div class="modal-box admin-modal-box e2-modal-box">
   <header class="admin-modal-header"><h2 id="gt-operativa-detail-operativa-detail-dialog-title-1">
    @switch(operation()){@case('cancelar'){Cancelar solicitud}
-     @case('destino'){@if(destinoEditIndex===null){Agregar destino}@else{Editar destino}}@case('vincular'){Vincular predio}@case('visita'){Nueva visita}@case('finalizar'){Finalizar visita}
-     @case('retorno'){Registrar retorno}@case('inspeccion'){Inspeccionar recursos}@case('fecha'){Regularizar fin}}
+     @case('destino'){@if(destinoEditIndex===null){Agregar destino}@else{Editar destino}}@case('vincular'){Vincular predio}@case('adicional'){Añadir predio del mismo propietario}@case('visita'){Nueva visita}@case('finalizar'){Finalizar visita}
+     @case('fecha'){Regularizar fin}}
   </h2><button type="button" class="admin-icon-button" title="Cerrar" aria-label="Cerrar" (click)="closeOperation()"><fa-icon [icon]="closeIcon"/></button></header>
   <div class="e2-modal-body">
+   @if(errorOperacion();as mensaje){<div class="admin-inline-error" role="alert">{{mensaje}}</div>}
    @if(operation()==='destino'){
     <div class="e2-destination-form">
      <div class="e2-modal-search"><label class="admin-field" for="e2-modal-buscar-predio">Buscar predio / fundo
@@ -291,6 +559,16 @@
     <footer class="e2-modal-actions"><button type="button" class="admin-secondary-button" (click)="closeOperation()">Volver</button>
      <button type="button" class="admin-danger-button" [disabled]="saving()||!motivoCancelar.trim()" (click)="cancelar()">Cancelar solicitud</button></footer>
    }
+   @if(operation()==='adicional'){
+    <p class="e2-subline">Solo se muestran predios de propietarios incluidos en la solicitud aprobada.</p>
+    <div class="e2-inline-search"><input class="admin-input" [(ngModel)]="buscarAdicional" placeholder="Predio o propietario" (keyup.enter)="buscarPrediosAdicionales()"/><button type="button" class="admin-secondary-button" [disabled]="buscandoAdicional()" (click)="buscarPrediosAdicionales()">Buscar</button></div>
+    @if(buscandoAdicional()){<p class="e2-subline">Consultando predios…</p>}@else{
+     <label class="admin-field">Predio adicional<select class="admin-select" [(ngModel)]="predioAdicional"><option [ngValue]="0">Seleccione un predio</option>@for(p of prediosAdicionales();track p.predioId){<option [ngValue]="p.predioId">{{p.nombre}}</option>}</select></label>
+     @if(!prediosAdicionales().length){<p class="e2-subline">No hay predios adicionales disponibles.</p>}
+    }
+    <label class="admin-field">Motivo de la atención<textarea class="admin-textarea" rows="3" maxlength="400" [(ngModel)]="motivoAdicional" placeholder="Indique por qué se incorpora este predio"></textarea></label>
+    <footer class="e2-modal-actions"><button type="button" class="admin-secondary-button" (click)="closeOperation()" [disabled]="saving()">Cancelar</button><button type="button" class="admin-primary-button" [disabled]="saving()||buscandoAdicional()||!predioAdicional||!motivoAdicional.trim()" (click)="incorporarPredio()">Añadir predio</button></footer>
+   }
    @if(operation()==='vincular'){
     <label class="admin-field">Destino<select class="admin-select" [(ngModel)]="destinoVincular"><option [ngValue]="0">Seleccione</option>
      @for(x of detail()?.destinos||[];track x.destinoId){@if(!x.predioId){<option [ngValue]="x.destinoId">{{x.referencia}}</option>}}</select></label>
@@ -310,29 +588,6 @@
    @if(operation()==='finalizar'){
     <label class="admin-field">Resumen<textarea class="admin-textarea" [(ngModel)]="resumen" maxlength="600" rows="3"></textarea></label>
     <footer class="e2-modal-actions"><button class="admin-primary-button" type="button" [disabled]="saving()||!resumen.trim()" (click)="finalizarVisita()">Finalizar visita</button></footer>
-   }
-   @if(operation()==='retorno'){
-    <label class="admin-field">Observación general<textarea class="admin-textarea" [(ngModel)]="observacionGeneral" maxlength="1500" rows="3"></textarea></label>
-    <div class="admin-table-wrap e2-scroll"><table class="admin-table e2-table"><thead><tr><th>Recurso</th><th>Resultado</th><th>Cantidad devuelta</th><th>Observación</th></tr></thead><tbody>
-     @for(x of detail()?.bienes||[];track x.solicitudRecursoId){@if(x.estado==='ENTREGADO'){<tr>
-      <td>{{x.nombre}}</td><td><select class="admin-select" [ngModel]="resultadoDeclarado()[x.solicitudRecursoId]" (ngModelChange)="changeDeclarado(x.solicitudRecursoId,$event)">
-       <option value="CONFORME">Conforme</option><option value="DANADO">Dañado</option><option value="FALTANTE">Faltante</option>
-       @if(x.suministroId){<option value="CONSUMIDO">Consumido</option>}</select></td>
-      <td>@if(x.suministroId){<input class="admin-input e2-qty" type="number" min="0" [max]="x.cantidadSolicitada" [ngModel]="cantidadesDevueltas()[x.solicitudRecursoId]" (ngModelChange)="changeCantidad(x.solicitudRecursoId,$event)"/>}@else{—}</td>
-      <td><input class="admin-input" [ngModel]="observacionesBien()[x.solicitudRecursoId]" (ngModelChange)="changeObservacionBien(x.solicitudRecursoId,$event)" maxlength="500"/></td>
-     </tr>}}</tbody></table></div>
-    <footer class="e2-modal-actions"><button type="button" class="admin-primary-button" [disabled]="saving()||!observacionGeneral.trim()" (click)="retornar()">Registrar retorno</button></footer>
-   }
-   @if(operation()==='inspeccion'){
-    <div class="admin-table-wrap e2-scroll"><table class="admin-table e2-table"><thead><tr><th>Recurso</th><th>Resultado</th><th>Devuelto</th></tr></thead><tbody>
-     @for(x of detail()?.bienes||[];track x.solicitudRecursoId){@if(x.estado==='ENTREGADO'){<tr><td>{{x.nombre}}</td>
-      <td><select class="admin-select" [ngModel]="resultadoInspeccion()[x.solicitudRecursoId]" (ngModelChange)="changeInspeccion(x.solicitudRecursoId,$event)">
-       <option value="CONFORME">Conforme</option><option value="DANADO">Dañado</option><option value="FALTANTE">Faltante</option>
-       @if(x.suministroId){<option value="CONSUMIDO">Consumido</option>}</select></td>
-      <td>@if(x.suministroId){<input class="admin-input e2-qty" type="number" min="0" [max]="x.cantidadSolicitada" [ngModel]="cantidadesDevueltas()[x.solicitudRecursoId]" (ngModelChange)="changeCantidad(x.solicitudRecursoId,$event)"/>}@else{—}</td>
-     </tr>}}</tbody></table></div>
-    <label class="admin-field">Observación<textarea class="admin-textarea" [(ngModel)]="observacionInspeccion" maxlength="1200" rows="2"></textarea></label>
-    <footer class="e2-modal-actions"><button type="button" class="admin-primary-button" [disabled]="saving()" (click)="inspeccionar()">Registrar inspección</button></footer>
    }
    @if(operation()==='fecha'){
      <label class="admin-field">Fin previsto<input class="admin-input" type="datetime-local" [(ngModel)]="fechaFinRegularizada"/></label>

@@ -1,3 +1,10 @@
+import { DataTableColumn } from '../../../../../../../../shared/data-display/data-table/data-table.types';
+import { StatusBadgeComponent } from '../../../../../../../../shared/data-display/status-badge/status-badge';
+import { DataTableComponent } from '../../../../../../../../shared/data-display/data-table/data-table';
+import { DetailFieldComponent } from '../../../../../../../../shared/data-display/detail-field/detail-field';
+import { DetailGridComponent } from '../../../../../../../../shared/data-display/detail-grid/detail-grid';
+import { DetailCardComponent } from '../../../../../../../../shared/data-display/detail-card/detail-card';
+import { AppButtonComponent } from '../../../../../../../../shared/actions/app-button/app-button';
 import { ResourceDatePipe } from '../../../../../../../../shared/formatting/resource-date.pipe';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, ViewChild, inject, signal } from '@angular/core';
@@ -10,7 +17,6 @@ import { PermissionDirective } from '../../../../../../../../core/access/permiss
 import { PermissionService } from '../../../../../../../../core/access/permission.service';
 import { ResourceProductDetailResponse } from '../../../../../../../../infrastructure/openapi/generated/model/resourceProductDetailResponse';
 import { mapOpenApiError } from '../../../../../../../../infrastructure/openapi/openapi-http-error.mapper';
-import { EmptyStateComponent } from '../../../../../../../../shared/data-display/empty-state/empty-state';
 import { ErrorStateComponent } from '../../../../../../../../shared/data-display/error-state/error-state';
 import { LoadingStateComponent } from '../../../../../../../../shared/data-display/loading-state/loading-state';
 import { ActionConfirmDialogComponent } from '../../../../../../../../shared/feedback/action-confirm-dialog/action-confirm-dialog';
@@ -22,12 +28,23 @@ import { ResourceApiService, ResourceProductPriceHistory } from '../../../../../
 import { ResourceImageComponent } from '../../../../../../shared/resource-image/resource-image';
 import { ProductoFormComponent } from '../producto-form/producto-form';
 
-@Component({selector:'app-producto-detail-page',standalone:true,imports:[ResourceDatePipe,DecimalPipe,RouterLink,FaIconComponent,PermissionDirective,EmptyStateComponent,ErrorStateComponent,LoadingStateComponent,ActionConfirmDialogComponent,LocalFilePanelComponent,PageHeaderComponent,ResourceImageComponent,ProductoFormComponent],templateUrl:'./producto-detail.html',styleUrl:'./producto-detail.css',changeDetection:ChangeDetectionStrategy.OnPush})
+@Component({selector:'app-producto-detail-page',standalone:true,imports:[StatusBadgeComponent, DataTableComponent, DetailFieldComponent, DetailGridComponent, DetailCardComponent, AppButtonComponent, ResourceDatePipe,DecimalPipe,RouterLink,FaIconComponent,PermissionDirective,ErrorStateComponent,LoadingStateComponent,ActionConfirmDialogComponent,LocalFilePanelComponent,PageHeaderComponent,ResourceImageComponent,ProductoFormComponent],templateUrl:'./producto-detail.html',styleUrl:'./producto-detail.css',changeDetection:ChangeDetectionStrategy.OnPush})
 export class ProductoDetailPage implements OnInit {
  @ViewChild(ProductoFormComponent) private form!:ProductoFormComponent; @ViewChild(ActionConfirmDialogComponent) private confirm!:ActionConfirmDialogComponent;
  private readonly route=inject(ActivatedRoute); private readonly api=inject(ResourceApiService); private readonly permissions=inject(PermissionService); private readonly toast=inject(ToastService); readonly uot=inject(UotContextStore);
  readonly loading=signal(true); readonly historyLoading=signal(false); readonly actionLoadingId=signal<number|null>(null); readonly errorMessage=signal<string|null>(null); readonly historyError=signal<string|null>(null); readonly detail=signal<ResourceProductDetailResponse|null>(null); readonly history=signal<readonly ResourceProductPriceHistory[]>([]);
  readonly pageIcon=faTags; readonly backIcon=faArrowLeft; readonly refreshIcon=faRotate; readonly editIcon=faPen; readonly stateIcon=faRotate; readonly priceIcon=faCoins; readonly historyIcon=faClockRotateLeft; readonly imageIcon=faImage; readonly reactivateIcon=faRotateLeft;
+ readonly priceColumns: readonly DataTableColumn<ResourceProductPriceHistory>[] = [
+  { key: 'version', label: 'Versión' },
+  { key: 'precioInicial', label: 'Costo referencial histórico', align: 'right' },
+  { key: 'precioVenta', label: 'Precio venta', align: 'right' },
+  { key: 'moneda', label: 'Moneda' },
+  { key: 'fechaDesde', label: 'Desde' },
+  { key: 'fechaHasta', label: 'Hasta' },
+  { key: 'vigente', label: 'Estado' },
+  { key: 'nombreUsuario', label: 'Usuario' },
+  { key: 'accion', label: 'Acciones', align: 'right' },
+ ];
  readonly fromWarehouse=this.route.snapshot.queryParamMap.get('origen')==='almacenes';
  readonly fromWarehouseId=Number(this.route.snapshot.queryParamMap.get('almacenId'))||null;
  readonly backRoute=this.fromWarehouse?'/recursos/almacenes':'/recursos/productos';

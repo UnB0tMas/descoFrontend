@@ -1,16 +1,10 @@
-@if (alertService.current(); as alert) {
-  <div
-    class="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/45 p-4"
-    [class.app-alert-logout-backdrop]="alert.config.tone === 'danger'"
-    role="presentation"
-    (click)="alert.config.dismissible && alertService.cancel()"
-  >
+<dialog #dialog class="app-alert-overlay fixed inset-0 items-center justify-center p-4"
+  [attr.aria-labelledby]="alertService.current() ? 'alert-title-' + alertService.current()?.id : null"
+  (cancel)="onCancel($event)" (click)="onBackdropClick($event)">
+  @if (alertService.current(); as alert) {
     <section
       class="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/20"
       [class.app-alert-logout-dialog]="alert.config.tone === 'danger'"
-      role="dialog"
-      aria-modal="true"
-      [attr.aria-labelledby]="'alert-title-' + alert.id"
       (click)="$event.stopPropagation()"
     >
       <div class="app-alert-heading flex items-start justify-between gap-4 px-6 pt-6">
@@ -26,7 +20,7 @@
             type="button"
             class="app-alert-dismiss btn btn-ghost btn-sm btn-square rounded-xl text-slate-500 hover:bg-slate-100"
             aria-label="Cerrar alerta"
-            (click)="alertService.cancel()"
+            (click)="cancel()"
           >
             <fa-icon [icon]="closeIcon" />
           </button>
@@ -51,7 +45,7 @@
           <button
             type="button"
             class="app-alert-cancel btn rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-            (click)="alertService.cancel()"
+            (click)="cancel()"
           >
             {{ alert.config.cancelLabel }}
           </button>
@@ -61,12 +55,12 @@
           type="button"
           class="btn rounded-xl border-0"
           [class]="confirmClass(alert.config.tone)"
-          (click)="alertService.confirm()"
+          (click)="confirm()"
         >
           <fa-icon [icon]="iconFor(alert)" />
           {{ alert.config.confirmLabel }}
         </button>
       </div>
     </section>
-  </div>
-}
+  }
+</dialog>

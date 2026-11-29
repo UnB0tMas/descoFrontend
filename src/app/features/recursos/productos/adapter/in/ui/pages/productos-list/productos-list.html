@@ -4,13 +4,9 @@
     [subtitle]="isGeneral() ? 'Catálogo general y precios de venta por UOT.' : 'Catálogo compartido y precios comerciales de ' + contextUotName() + '.'"
     [icon]="pageIcon"
   >
-    <div pageActions class="flex flex-wrap gap-2">
-      <button type="button" class="admin-secondary-button" [disabled]="loading()" (click)="load()">
-        <fa-icon [icon]="refreshIcon" /> Actualizar
-      </button>
-      <button *appPermission="'PRODUCTOS_CREAR'" type="button" class="admin-primary-button" (click)="create()">
-        <fa-icon [icon]="addIcon" /> Registrar producto
-      </button>
+    <div pageActions class="resource-header-actions">
+      <app-button label="Actualizar" [icon]="refreshIcon" [iconOnly]="true" [disabled]="loading()" (pressed)="load()" />
+      <app-button *appPermission="'PRODUCTOS_CREAR'" label="Registrar producto" [icon]="addIcon" [iconOnly]="true" tone="primary" (pressed)="create()" />
     </div>
   </app-page-header>
 
@@ -32,7 +28,7 @@
       <div class="resource-search-control">
         <input class="admin-input" type="search" placeholder="Producto o descripción"
           [value]="search()" (input)="search.set($any($event.target).value)" (keyup.enter)="applyFilters()" />
-        <button type="button" class="admin-secondary-button resource-search-button" title="Buscar" (click)="applyFilters()">
+        <button type="button" class="admin-secondary-button resource-search-button" title="Buscar" aria-label="Buscar" (click)="applyFilters()">
           <fa-icon [icon]="searchIcon" />
         </button>
       </div>
@@ -77,8 +73,8 @@
       <div class="resource-data-content" [attr.inert]="loading() ? '' : null">
         @if (viewMode() === 'table') {
           <section class="admin-surface resource-table-shell">
-      <div class="admin-table-wrap resource-table-scroll">
-        <table class="admin-table resource-products-table">
+      <div class="admin-table-wrap resource-table-scroll" tabindex="0" role="region" aria-label="Tabla de productos">
+        <table class="admin-table resource-table--fill resource-products-table">
           <thead>
             <tr>
               <th>Imagen</th><th>UOT</th><th>Producto</th><th>Categoría</th>
@@ -125,37 +121,35 @@
       </div>
           </section>
         } @else {
-          <section class="resource-card-grid">
+          <section class="desco-catalog-grid">
       @for (item of visibleItems(); track rowKey(item)) {
-        <article class="admin-surface resource-card">
-          <app-resource-image variant="card" [fileId]="item.archivoPrincipalId"
+        <app-record-card layout="catalog">
+          <app-resource-image class="catalog-media" variant="card" [fileId]="item.archivoPrincipalId"
             [imageUrl]="item.imagenPrincipalUrl" [alt]="item.nombre || 'Producto'" />
-          <div class="resource-card-body">
             <header>
               <div><small>{{ item.uotNombre || 'UOT' }}</small><h3>{{ item.nombre || 'Producto' }}</h3></div>
               <span class="resource-status" [class.resource-status--ok]="item.estado !== false"
                 [class.resource-status--muted]="item.estado === false">{{ item.estado === false ? 'Inactivo' : 'Activo' }}</span>
             </header>
-            <p>{{ item.descripcion || 'Sin descripción.' }}</p>
+            @if (item.descripcion) { <p>{{ item.descripcion }}</p> }
             <dl>
               <div><dt>Categoría</dt><dd>{{ item.categoriaNombre || item.categoriaCodigo || '—' }}</dd></div>
               <div><dt>Unidad</dt><dd>{{ item.unidadMedidaNombre || item.unidadMedidaCodigo || '—' }}</dd></div>
-              <div class="resource-card-wide"><dt>Precio venta UOT</dt><dd>
+              <div class="catalog-wide"><dt>Precio venta UOT</dt><dd>
                 @if (item.permiteVenta === false) { Uso operativo } @else if (item.precioVigente != null) {
                   <strong>{{ item.moneda || 'PEN' }} {{ item.precioVigente | number:'1.2-2' }}</strong>
                 } @else { Sin precio }
               </dd></div>
             </dl>
             <footer>
-              <a *appPermission="'PRODUCTOS_VER'" class="admin-secondary-button admin-secondary-button--small"
+              <a *appPermission="'PRODUCTOS_VER'" class="admin-icon-button" title="Ver detalle" aria-label="Ver detalle"
                 [routerLink]="['/recursos/productos', item.productoId]" [queryParams]="detailQuery(item)">
-                <fa-icon [icon]="viewIcon" /> Ver detalle
+                <fa-icon [icon]="viewIcon" />
               </a>
-              <button *appPermission="'PRODUCTOS_EDITAR'" type="button" class="admin-secondary-button admin-secondary-button--small"
-                (click)="edit(item)"><fa-icon [icon]="editIcon" /> Editar</button>
+              <button *appPermission="'PRODUCTOS_EDITAR'" type="button" class="admin-icon-button" title="Editar producto" aria-label="Editar producto"
+                (click)="edit(item)"><fa-icon [icon]="editIcon" /></button>
             </footer>
-          </div>
-        </article>
+        </app-record-card>
       }
           </section>
         }

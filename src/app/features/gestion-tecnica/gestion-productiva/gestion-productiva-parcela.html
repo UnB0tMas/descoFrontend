@@ -1,13 +1,13 @@
 <div class="desco-page gp-page gp-actividades-page">
   <app-breadcrumb variant="compact" [showHome]="false"
     [segments]="[{label:'Productores',url:'/gestion-tecnica/gestion-productiva',queryParams:productorContext},
-                 {label:'Parcelas',url:productorContext ? '/gestion-tecnica/gestion-productiva' : '/gestion-tecnica/gestion-productiva/predios/'+predioId+'/parcelas',queryParams:productorContext},
+                 {label:'Parcelas',url:productorContext ? '/gestion-tecnica/gestion-productiva' : '/gestion-tecnica/gestion-productiva/predios/'+predioId+'/parcelas',queryParams:contextoNavegacion||productorContext},
                  {label:parcelaNombre(),url:''}]" />
   <app-page-header [title]="parcelaNombre()" eyebrow="Gestión productiva · Expediente de parcela"
     
     [icon]="pageIcon">
     <div pageActions class="flex flex-wrap gap-2">
-      <a class="admin-secondary-button" [routerLink]="productorContext ? ['/gestion-tecnica/gestion-productiva'] : ['/gestion-tecnica/gestion-productiva/predios',predioId,'parcelas']" [queryParams]="productorContext"><fa-icon [icon]="backIcon" /> Volver</a>
+      <a class="admin-secondary-button" [routerLink]="productorContext ? ['/gestion-tecnica/gestion-productiva'] : ['/gestion-tecnica/gestion-productiva/predios',predioId,'parcelas']" [queryParams]="contextoNavegacion||productorContext"><fa-icon [icon]="backIcon" /> Volver</a>
       <button type="button" class="admin-secondary-button" [disabled]="loading()" (click)="refresh()"><fa-icon [icon]="refreshIcon" /> Actualizar</button>
       <button [disabled]="!actuacionPermitida()" *appPermission="'CULTIVOS_CREAR'" type="button" class="admin-primary-button" (click)="createActivity()"><fa-icon [icon]="addIcon" /> Nueva actividad</button>
     </div>
@@ -49,7 +49,7 @@
           <ng-template #rubroActividad let-a><span>{{a.rubro==='CULTIVO'?'Agricultura':'Crianza animal'}}</span></ng-template>
           <ng-template #estadoActividad let-a><span class="admin-status" [class.admin-status--active]="a.estadoProceso!=='FINALIZADA'">{{a.estadoProceso==='FINALIZADA'?'Finalizada':'Activa'}}</span></ng-template>
           <ng-template #accionesActividad let-a><div class="admin-row-actions gp-activity-actions">
-            <a class="admin-icon-button" [routerLink]="['/gestion-tecnica/gestion-productiva/predios',predioId,'parcelas',parcelaId,'actividades',a.actividadId]" title="Ver detalle" aria-label="Ver detalle de actividad"><fa-icon [icon]="detailsIcon" /></a>
+            <a class="admin-icon-button" [routerLink]="['/gestion-tecnica/gestion-productiva/predios',predioId,'parcelas',parcelaId,'actividades',a.actividadId]" queryParamsHandling="preserve" title="Ver detalle" aria-label="Ver detalle de actividad"><fa-icon [icon]="detailsIcon" /></a>
             @if(a.estado && a.estadoProceso!=='FINALIZADA'){
               <button *appPermission="'CULTIVOS_EDITAR'" type="button" class="admin-icon-button" [disabled]="!actuacionPermitida() || busy()" title="Editar actividad" aria-label="Editar actividad" (click)="editActivity(a)"><fa-icon [icon]="editIcon" /></button>
               <button *appPermission="'PREDIOS_EDITAR'" type="button" class="admin-icon-button" [disabled]="!actuacionPermitida() || busy()" title="Comentario general" aria-label="Comentario general" (click)="comment(a)"><fa-icon [icon]="commentIcon" /></button>
@@ -71,7 +71,7 @@
               </span>
               <div recordActions class="gp-activity-actions gp-card-icon-actions">
                 <a class="admin-icon-button"
-                  [routerLink]="['/gestion-tecnica/gestion-productiva/predios',predioId,'parcelas',parcelaId,'actividades',a.actividadId]"
+                  [routerLink]="['/gestion-tecnica/gestion-productiva/predios',predioId,'parcelas',parcelaId,'actividades',a.actividadId]" queryParamsHandling="preserve"
                   title="Detalles de actividad" [attr.aria-label]="'Ver detalles de '+a.nombre">
                   <fa-icon [icon]="detailsIcon" />
                 </a>

@@ -1,1 +1,3 @@
 :host{display:block}.visit-detail-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.visit-copy{display:grid;gap:.8rem;padding:1rem}.visit-copy span{display:block;color:var(--desco-text-muted);font-size:.62rem;font-weight:700}.visit-copy p{margin:.2rem 0 0;color:var(--desco-text);font-size:.72rem;line-height:1.5}@media(max-width:850px){.visit-detail-two{grid-template-columns:1fr}}
+
+.visit-next{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;padding:.85rem 1rem}.visit-next span,.visit-finish-note{font-size:.8rem;color:var(--desco-text-muted);line-height:1.5}.visit-copy{min-width:0}.visit-copy p{white-space:pre-wrap;overflow-wrap:anywhere}.visit-detail-two:has(>section:only-child){grid-template-columns:1fr}

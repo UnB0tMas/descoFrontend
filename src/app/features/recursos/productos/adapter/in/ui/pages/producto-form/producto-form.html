@@ -1,28 +1,34 @@
-<dialog aria-labelledby="producto-form-dialog-title" appDialogBackdrop #dialog class="modal desco-modal" (cancel)="$event.preventDefault(); close()">
-  <div class="modal-box admin-modal-box admin-modal-box--wide">
-    <header class="admin-modal-header">
-      <div class="admin-modal-title-group">
-        <span class="admin-modal-icon"><fa-icon [icon]="icon()" /></span>
-        <div><p>Productos</p><h2 id="producto-form-dialog-title">{{ title() }}</h2></div>
-      </div>
-      <button aria-label="Cerrar formulario" type="button" class="admin-icon-button" [disabled]="saving()" (click)="close()"><fa-icon [icon]="closeIcon" /></button>
-    </header>
-
+<app-modal-shell [title]="title()" eyebrow="Productos" [icon]="icon()" [busy]="saving()"
+  size="wide" [delegateClose]="true" (closeRequested)="close()">
     @if (errorMessage()) { <div class="admin-inline-error" role="alert">{{ errorMessage() }}</div> }
 
     @if (mode() === 'create' || mode() === 'edit') {
       <form class="admin-form-grid" [formGroup]="productForm" (ngSubmit)="save()">
+        <app-resource-identity-fields [readonlyIdentity]="!!supplyId()" [nameControl]="productForm.controls.nombre" [unitControl]="productForm.controls.unidadMedida" [units]="units()" [loading]="referencesLoading()">
+        <ng-container identityContext>
         @if (!uot.isSpecific()) {
           <div class="admin-field admin-field-span-2">
             <label for="producto-form-field-1">UOT</label>
-            <select id="producto-form-field-1" class="admin-select" formControlName="uotContextoId">
+            <select id="producto-form-field-1" class="admin-select" formControlName="uotContextoId" (change)="onCreateUotChange()">
               <option [value]="0">Seleccionar UOT</option>
               @for (unit of availableUnits(); track unit.uotId) { <option [value]="unit.uotId">{{ unit.nombre }}</option> }
             </select>
             <app-form-error [control]="productForm.controls.uotContextoId" fieldLabel="La UOT" />
           </div>
         }
-        <app-resource-identity-fields [nameControl]="productForm.controls.nombre" [unitControl]="productForm.controls.unidadMedida" [units]="units()" [loading]="referencesLoading()" />
+        </ng-container>
+        <ng-container identityLink>
+        @if (mode() === 'create' && canLinkSupply()) {
+          <div class="admin-field admin-field-span-2">
+            <app-searchable-select fieldId="producto-suministro-vinculo" label="Suministro existente"
+              searchLabel="Buscar suministro" emptyLabel="Nuevo producto"
+              [options]="supplyOptions()" [selectedId]="supplyId()"
+              [disabled]="saving() || suppliesLoading() || !productForm.getRawValue().uotContextoId"
+              (selectedIdChange)="onSupplyChange($event)" />
+          </div>
+        }
+        </ng-container>
+        <ng-container identityFields>
         <div class="admin-field">
           <label for="producto-form-field-5">Categoría</label>
           <select id="producto-form-field-5" class="admin-select" formControlName="categoria" [disabled]="referencesLoading()">
@@ -31,25 +37,30 @@
           </select>
         </div>
         <div class="admin-field admin-field-span-2">
-          <label for="producto-form-field-6">Descripción <span class="product-optional">(opcional)</span></label>
+          <label for="producto-form-field-6">Descripción <span class="resource-form-optional">(opcional)</span></label>
           <textarea id="producto-form-field-6" class="admin-textarea" rows="2" maxlength="700" formControlName="descripcion"></textarea>
         </div>
 
-        <div class="product-form-section admin-field-span-2"><span>Opciones del producto</span></div>
+        </ng-container>
+        <ng-container identityOptions>
+        <div class="resource-form-section admin-field-span-2"><span>Opciones del producto</span></div>
         <div class="product-switch-card" [class.product-switch-card--active]="productForm.controls.requiereLote.value">
           <app-toggle label="Control por lote" [checked]="productForm.controls.requiereLote.value"
             [disabled]="saving()" (checkedChange)="setProductOption('requiereLote', $event)" />
-          <small>Identificar existencias por lote.</small>
         </div>
         <div class="product-switch-card" [class.product-switch-card--active]="productForm.controls.controlaVencimiento.value">
           <app-toggle label="Control de vencimiento" [checked]="productForm.controls.controlaVencimiento.value"
             [disabled]="saving()" (checkedChange)="setProductOption('controlaVencimiento', $event)" />
-          <small>Registrar y controlar fechas de vencimiento.</small>
         </div>
+        @if (mode() === 'create') {
+          <div class="product-switch-card admin-field-span-2" [class.product-switch-card--active]="productForm.controls.permiteSalidaTecnica.value">
+            <app-toggle label="Permitir uso en gestión técnica" [checked]="productForm.controls.permiteSalidaTecnica.value"
+              [disabled]="saving()" (checkedChange)="productForm.controls.permiteSalidaTecnica.setValue($event)" />
+          </div>
+        }
         <div class="product-switch-card admin-field-span-2" [class.product-switch-card--active]="productForm.controls.permiteVenta.value">
           <app-toggle label="Permitir venta" [checked]="productForm.controls.permiteVenta.value"
             [disabled]="saving()" (checkedChange)="setProductOption('permiteVenta', $event)" />
-          <small>Habilitar el producto para su comercialización.</small>
         </div>
         @if (mode() === 'edit') { <p class="product-stock-note admin-field-span-2">Con stock, la unidad y el control de lotes y vencimiento no pueden cambiarse.</p> }
         @if (canUploadImages()) {
@@ -62,18 +73,21 @@
           </div>
         }
 
+        </ng-container>
+        </app-resource-identity-fields>
+
         <ng-container *ngTemplateOutlet="actions"></ng-container>
       </form>
     } @else if (mode() === 'price') {
       <form class="admin-form-grid" [formGroup]="priceForm" (ngSubmit)="save()">
-        <div class="admin-field admin-field-span-2 product-current"><span>Producto</span><strong>{{ current()?.nombre }}</strong></div>
+        <div class="admin-field admin-field-span-2 resource-form-summary"><span>Producto</span><strong>{{ current()?.nombre }}</strong></div>
         <div class="admin-field admin-field-span-2"><label for="producto-form-field-7">Precio de venta de esta UOT</label><input id="producto-form-field-7" class="admin-input" type="number" min="0.0001" step="0.0001" formControlName="precioVenta" /><app-form-error [control]="priceForm.controls.precioVenta" fieldLabel="El precio de venta" /></div>
         <div class="admin-field admin-field-span-2"><label for="producto-form-field-8">Moneda</label><select id="producto-form-field-8" class="admin-select" formControlName="moneda" [disabled]="referencesLoading()">@for (currency of currencies(); track currency.code) { <option [value]="currency.code">{{ currency.code }} · {{ currency.label }}</option> }</select></div>
         <ng-container *ngTemplateOutlet="actions"></ng-container>
       </form>
     } @else {
       <form class="admin-form-grid" [formGroup]="stateForm" (ngSubmit)="save()">
-        <div class="admin-field admin-field-span-2 product-state-summary">
+        <div class="admin-field admin-field-span-2 resource-form-summary">
           <span>{{ current()?.estado === false ? 'Reactivar' : 'Desactivar' }}</span>
           <strong>{{ current()?.nombre }}</strong>
 
@@ -89,13 +103,12 @@
     }
 
     <ng-template #actions>
-      <footer class="admin-modal-actions admin-field-span-2 product-form-actions" aria-label="Acciones del formulario">
+      <footer class="admin-modal-actions admin-field-span-2" aria-label="Acciones del formulario">
         <button type="button" class="admin-secondary-button" [disabled]="saving()" (click)="close()">Cancelar</button>
-        <button type="submit" class="admin-primary-button" [disabled]="saving() || referencesLoading()">
+        <button type="submit" class="admin-primary-button" [disabled]="saving() || referencesLoading() || suppliesLoading()">
           @if (saving()) { <span class="loading loading-spinner loading-sm"></span> Guardando... }
           @else { <fa-icon [icon]="saveIcon" /> Guardar }
         </button>
       </footer>
     </ng-template>
-  </div>
-</dialog>
+</app-modal-shell>

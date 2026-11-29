@@ -1,4 +1,4 @@
-<nav class="desco-tabs" role="tablist" [attr.aria-label]="label">
+<nav class="desco-tabs" [class.desco-tabs--panel]="appearance === 'panel'" role="tablist" [attr.aria-label]="label">
   @for (tab of tabs; track tab.id) {
     <button type="button" role="tab" [class.selected]="active === tab.id"
       [disabled]="!!tab.disabled" [attr.aria-selected]="active === tab.id" (click)="activate(tab)">

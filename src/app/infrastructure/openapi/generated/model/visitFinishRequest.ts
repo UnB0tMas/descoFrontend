@@ -12,6 +12,5 @@
 export interface VisitFinishRequest { 
     fechaHoraFin: string;
     resumen: string;
-    recomendaciones: string;
+    recomendaciones?: string;
 }
-

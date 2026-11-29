@@ -6,6 +6,7 @@
         @if (title) { <h3>{{ title }}</h3> }
         @if (subtitle) { <p>{{ subtitle }}</p> }
       </div>
+      <div class="desco-detail-card__actions"><ng-content select="[detailActions]" /></div>
     </header>
   }
   <ng-content />

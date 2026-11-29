@@ -76,7 +76,12 @@ export class ChartPresetsService {
   donut(
     series: ApexNonAxisChartSeries,
     labels: readonly string[],
+    formatValue?: (value: number) => string,
   ): ApexOptions {
+    const numericSeries = series.filter((value): value is number => typeof value === 'number');
+    const formatTotal = formatValue && numericSeries.length === series.length
+      ? () => formatValue(numericSeries.reduce((sum, value) => sum + value, 0))
+      : undefined;
     return {
       ...this.circularBase('donut', series, labels),
       plotOptions: {
@@ -85,8 +90,10 @@ export class ChartPresetsService {
             size: '72%',
             labels: {
               show: true,
+              ...(formatValue ? { value: { formatter: (value: string) => formatValue(Number(value)) } } : {}),
               total: {
                 show: true,
+                ...(formatTotal ? { formatter: formatTotal } : {}),
                 label: 'Total',
                 color: '#64748B',
                 fontSize: '12px',

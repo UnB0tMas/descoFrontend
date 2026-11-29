@@ -15,7 +15,7 @@ import { ResourceApiService, WarehouseProductOperation } from '../../../../../..
   selector:'app-almacen-producto-form',standalone:true,
   imports:[ReactiveFormsModule,FaIconComponent,DialogBackdropDirective,FormErrorComponent],
   templateUrl:'./almacen-producto-form.html',
-  styles:[':host{display:contents}.warehouse-product-summary{grid-column:1/-1;display:grid;gap:.25rem;padding:.85rem;border:1px solid var(--desco-border);border-radius:.85rem;background:var(--desco-surface-soft)}.warehouse-product-summary small{color:var(--desco-text-muted)}'],
+  styles:[':host{display:contents}'],
   changeDetection:ChangeDetectionStrategy.OnPush,
 })
 export class AlmacenProductoFormComponent {

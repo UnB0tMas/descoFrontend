@@ -1,11 +1,11 @@
 <div class="desco-page gp-page">
   <app-breadcrumb variant="compact" [showHome]="false"
     [segments]="[{label:'Predios',url:'/gestion-tecnica/gestion-productiva'},
-                 {label:'Parcelas',url:'/gestion-tecnica/gestion-productiva/predios/'+predioId+'/parcelas'},
-                 {label:parcelaNombre(),url:'/gestion-tecnica/gestion-productiva/predios/'+predioId+'/parcelas/'+parcelaId},
+                 {label:'Parcelas',url:'/gestion-tecnica/gestion-productiva/predios/'+predioId+'/parcelas',queryParams:contextoNavegacion},
+                 {label:parcelaNombre(),url:'/gestion-tecnica/gestion-productiva/predios/'+predioId+'/parcelas/'+parcelaId,queryParams:contextoNavegacion},
                  {label:'Detalle de actividad',url:''}]" />
   <app-page-header [title]="selected()?.nombre || 'Detalle de actividad'" eyebrow="Gestión productiva · Actividad productiva" [icon]="pageIcon">
-    <div pageActions class="flex flex-wrap gap-2"><a class="admin-secondary-button" [routerLink]="['/gestion-tecnica/gestion-productiva/predios',predioId,'parcelas',parcelaId]"><fa-icon [icon]="backIcon" /> Actividades</a><button class="admin-secondary-button" type="button" [disabled]="loading()||detailsLoading()" (click)="refresh()"><fa-icon [icon]="refreshIcon" /> Actualizar</button></div>
+    <div pageActions class="flex flex-wrap gap-2"><a class="admin-secondary-button" [routerLink]="['/gestion-tecnica/gestion-productiva/predios',predioId,'parcelas',parcelaId]" queryParamsHandling="preserve"><fa-icon [icon]="backIcon" /> Actividades</a><button class="admin-secondary-button" type="button" [disabled]="loading()||detailsLoading()" (click)="refresh()"><fa-icon [icon]="refreshIcon" /> Actualizar</button></div>
   </app-page-header>
   @if (!loading() && !error() && !actuacionPermitida()) {
     <p class="admin-muted-text">Para registrar actividades, inicia una visita al predio desde una salida aprobada.</p>

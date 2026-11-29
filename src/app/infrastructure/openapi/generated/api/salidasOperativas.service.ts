@@ -35,6 +35,7 @@ import { E2DecisionRequest } from '../model/e2DecisionRequest';
 // @ts-ignore
 import { E2InspeccionRequest } from '../model/e2InspeccionRequest';
 // @ts-ignore
+import { E2InicioRequest } from '../model/e2InicioRequest';
 import { E2RetornoRequest } from '../model/e2RetornoRequest';
 // @ts-ignore
 import { E2SolicitudRequest } from '../model/e2SolicitudRequest';
@@ -133,6 +134,7 @@ export interface SalidasOperativasIniciarRequestParams {
     xCorrelationId?: string;
     /** Identificador lógico estable del dispositivo generado por el frontend. Se utiliza para sesiones y seguridad de cuenta. */
     xDeviceId?: string;
+    e2InicioRequest?: E2InicioRequest;
 }
 
 export interface SalidasOperativasInspeccionarRequestParams {
@@ -920,6 +922,7 @@ export class SalidasOperativasService extends BaseService {
             throw new Error('Required parameter xIdempotencyKey was null or undefined when calling salidasOperativasIniciar.');
         }
         const convenioId = requestParameters?.convenioId;
+        const e2InicioRequest = requestParameters?.e2InicioRequest;
         const xCorrelationId = requestParameters?.xCorrelationId;
         const xDeviceId = requestParameters?.xDeviceId;
 
@@ -944,6 +947,7 @@ export class SalidasOperativasService extends BaseService {
 
 
         let localVarHeaders = this.defaultHeaders;
+        if (e2InicioRequest !== undefined) localVarHeaders = localVarHeaders.set('Content-Type', 'application/json');
         if (xCorrelationId !== undefined && xCorrelationId !== null) {
             localVarHeaders = localVarHeaders.set('X-Correlation-Id', String(xCorrelationId));
         }
@@ -984,6 +988,7 @@ export class SalidasOperativasService extends BaseService {
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<ApiResponseE2OperacionResponse>('post', `${basePath}${localVarPath}`,
             {
+                body: e2InicioRequest,
                 context: localVarHttpContext,
                 params: localVarQueryParameters.toHttpParams(),
                 responseType: <any>responseType_,

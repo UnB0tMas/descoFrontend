@@ -11,7 +11,8 @@
 
 /* Opcional: cards de ancho limitado, con espacio superior respecto al filtro. */
 .desco-record-grid--institutional.desco-record-grid--bounded {
-  display: flex;
+  display: var(--desco-list-card-display, flex);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--desco-list-card-min-width, 320px)), 1fr));
   flex-wrap: wrap;
   align-items: stretch;
   gap: 1rem;

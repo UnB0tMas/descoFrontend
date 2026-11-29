@@ -68,7 +68,7 @@
 </section>
 
 @if (modal()) {
-  <div class="sanctions-overlay" role="presentation" (click)="close()">
+  <div class="sanctions-overlay" data-modal-backdrop role="presentation" (click)="close()">
     <section class="sanctions-dialog admin-modal-box" role="dialog" aria-modal="true" aria-label="Configurar sanción" (click)="$event.stopPropagation()">
       <header class="sanctions-dialog-head"><h2>
         @switch (modal()) {

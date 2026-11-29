@@ -1,4 +1,7 @@
-import { DialogBackdropDirective } from '../../../../../../../../shared/feedback/dialog-lifecycle/dialog-backdrop.directive';
+import { SearchableSelectComponent } from '../../../../../../../../shared/forms/searchable-select/searchable-select';
+import { SupplyApiService } from '../../../../../../shared/supply-api.service';
+import { SupplySummaryResponse } from '../../../../../../../../infrastructure/openapi/generated/model/supplySummaryResponse';
+import { ModalShellComponent } from '../../../../../../../../shared/feedback/modal-shell/modal-shell';
 import { NgTemplateOutlet } from '@angular/common';
 import { AppToggleComponent } from '../../../../../../../../shared/forms/app-toggle/app-toggle';
 import { E3FileDropzoneComponent } from '../../../../../../../../shared/files/file-dropzone/file-dropzone';
@@ -9,15 +12,15 @@ import { ResourceIdentityFieldsComponent } from '../../../../../../../../shared/
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
+  computed,
   ViewChild,
   inject,
   signal,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
-import { faCoins, faFloppyDisk, faPen, faPlus, faRotate, faXmark } from '@fortawesome/free-solid-svg-icons';
-import { finalize, forkJoin, Observable, switchMap } from 'rxjs';
+import { faCoins, faFloppyDisk, faPen, faPlus, faRotate } from '@fortawesome/free-solid-svg-icons';
+import { finalize, forkJoin, Observable, Subscription, switchMap } from 'rxjs';
 
 import { ReferenceDataService } from '../../../../../../../../core/reference-data/reference-data.service';
 import { ResourceProductDetailResponse } from '../../../../../../../../infrastructure/openapi/generated/model/resourceProductDetailResponse';
@@ -40,17 +43,18 @@ type ProductTarget = ResourceProductListItemResponse | ResourceProductDetailResp
 @Component({
   selector: 'app-producto-form',
   standalone: true,
-  imports: [DialogBackdropDirective, ReactiveFormsModule, FaIconComponent, FormErrorComponent, NgTemplateOutlet, ResourceIdentityFieldsComponent, AppToggleComponent, E3FileDropzoneComponent],
+  imports: [ModalShellComponent, ReactiveFormsModule, FaIconComponent, FormErrorComponent, NgTemplateOutlet, ResourceIdentityFieldsComponent, AppToggleComponent, E3FileDropzoneComponent, SearchableSelectComponent],
   templateUrl: './producto-form.html',
   styleUrl: './producto-form.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProductoFormComponent {
-  @ViewChild('dialog', { static: true })
-  private readonly dialogRef!: ElementRef<HTMLDialogElement>;
+  @ViewChild(ModalShellComponent, { static: true })
+  private readonly dialogRef!: ModalShellComponent;
 
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(ResourceApiService);
+  private readonly suppliesApi = inject(SupplyApiService);
   private readonly refs = inject(ReferenceDataService);
   private readonly toast = inject(ToastService);
   private readonly permissions = inject(PermissionService);
@@ -67,6 +71,13 @@ export class ProductoFormComponent {
   readonly referencesLoading = signal(false);
   readonly errorMessage = signal<string | null>(null);
   readonly units = signal<readonly { code: string; label: string }[]>([]);
+  readonly supplyId = signal(0);
+  readonly suppliesLoading = signal(false);
+  readonly supplies = signal<readonly SupplySummaryResponse[]>([]);
+  readonly supplyOptions = computed(() => this.supplies().flatMap(item => item.suministroId
+    ? [{ id: item.suministroId, label: `${item.nombre ?? ''} · ${item.codigo ?? ''}`, searchText: item.unidadMedida }] : []));
+  private suppliesRequest?: Subscription;
+  canLinkSupply(): boolean { return this.permissions.hasAll(['INVENTARIO_LISTAR', 'INVENTARIO_EDITAR']); }
   readonly categories = signal<readonly { code: string; label: string }[]>([]);
   readonly currencies = signal<readonly { code: string; label: string }[]>([]);
 
@@ -75,7 +86,6 @@ export class ProductoFormComponent {
   readonly priceIcon = faCoins;
   readonly stateIcon = faRotate;
   readonly saveIcon = faFloppyDisk;
-  readonly closeIcon = faXmark;
 
   private resolver: ((result: AdminModalResult) => void) | null = null;
 
@@ -88,6 +98,7 @@ export class ProductoFormComponent {
     requiereLote: [false],
     controlaVencimiento: [false],
     permiteVenta: [false],
+    permiteSalidaTecnica: [false],
   });
 
   readonly priceForm = this.fb.nonNullable.group({
@@ -109,9 +120,11 @@ export class ProductoFormComponent {
       nombre: '', descripcion: '', unidadMedida: '', categoria: '',
       requiereLote: false, controlaVencimiento: false,
       permiteVenta: false,
+      permiteSalidaTecnica: false,
     });
     this.productForm.controls.uotContextoId[this.uot.isSpecific() ? 'disable' : 'enable']({ emitEvent: false });
     this.loadReferences();
+    this.loadSupplies();
     return this.show();
   }
 
@@ -126,6 +139,7 @@ export class ProductoFormComponent {
       requiereLote: item.requiereLote ?? false,
       controlaVencimiento: item.controlaVencimiento ?? false,
       permiteVenta: item.permiteVenta ?? false,
+      permiteSalidaTecnica: false,
     });
     this.productForm.controls.uotContextoId.disable({ emitEvent: false });
     this.loadReferences();
@@ -153,6 +167,35 @@ export class ProductoFormComponent {
     });
     this.stateForm.controls.uotContextoId.disable({ emitEvent: false });
     return this.show();
+  }
+
+  onCreateUotChange(): void {
+    this.onSupplyChange(0);
+    this.loadSupplies();
+  }
+
+  private loadSupplies(): void {
+    this.suppliesRequest?.unsubscribe();
+    this.supplies.set([]);
+    const uotId = Number(this.productForm.getRawValue().uotContextoId);
+    if (!this.canLinkSupply() || uotId <= 0) return;
+    this.suppliesLoading.set(true);
+    this.suppliesRequest = this.suppliesApi.listAllForIdentity(uotId)
+      .pipe(finalize(() => this.suppliesLoading.set(false))).subscribe({
+        next: items => this.supplies.set(items.filter(item => item.uotId === uotId && !item.productoId && item.estado !== false)),
+        error: () => this.errorMessage.set('No se pudieron consultar los suministros disponibles.'),
+      });
+  }
+
+  onSupplyChange(id: number): void {
+    const item = this.supplies().find(supply => supply.suministroId === id);
+    this.supplyId.set(item ? id : 0);
+    this.productForm.controls.permiteSalidaTecnica.setValue(!!item);
+    const controls = this.productForm.controls;
+    controls.nombre.setValue(item?.nombre ?? '');
+    controls.unidadMedida.setValue(item?.unidadMedida ?? this.units()[0]?.code ?? 'UND');
+    controls.nombre[item ? 'disable' : 'enable']({ emitEvent: false });
+    controls.unidadMedida[item ? 'disable' : 'enable']({ emitEvent: false });
   }
 
   availableUnits() { return this.uot.memberships(); }
@@ -189,7 +232,7 @@ export class ProductoFormComponent {
   private saveProduct(): void {
     const current = this.current();
     this.productForm.markAllAsTouched();
-    if (this.productForm.invalid || this.saving() || this.referencesLoading()) return;
+    if (this.productForm.invalid || this.saving() || this.referencesLoading() || this.suppliesLoading()) return;
     const raw = this.productForm.getRawValue();
     const uotId = Number(raw.uotContextoId);
     if (uotId <= 0) { this.errorMessage.set('Seleccione una UOT antes de guardar.'); return; }
@@ -213,6 +256,8 @@ export class ProductoFormComponent {
           })
         : this.api.createProduct({
             ...common,
+            suministroId: this.supplyId() || undefined,
+            permiteSalidaTecnica: raw.permiteSalidaTecnica,
             requiereLote: raw.requiereLote,
             controlaVencimiento: raw.controlaVencimiento,
             permiteVenta: raw.permiteVenta,
@@ -298,6 +343,10 @@ export class ProductoFormComponent {
   }
 
   private resetState(mode: ProductFormMode, item: ProductTarget | null): void {
+    this.suppliesRequest?.unsubscribe();
+    this.supplyId.set(0); this.supplies.set([]);
+    this.productForm.controls.nombre.enable({ emitEvent: false });
+    this.productForm.controls.unidadMedida.enable({ emitEvent: false });
     this.mode.set(mode); this.current.set(item); this.errorMessage.set(null); this.imageFiles.set([]);
   }
 
@@ -308,12 +357,13 @@ export class ProductoFormComponent {
   }
 
   private show(): Promise<AdminModalResult> {
-    this.dialogRef.nativeElement.showModal();
+    this.dialogRef.open();
     return new Promise((resolve) => { this.resolver = resolve; });
   }
 
   private finish(result: AdminModalResult): void {
-    if (this.dialogRef.nativeElement.open) this.dialogRef.nativeElement.close();
+    this.suppliesRequest?.unsubscribe();
+    this.dialogRef.closeImmediately();
     this.resolver?.(result); this.resolver = null; this.current.set(null);
   }
 }
