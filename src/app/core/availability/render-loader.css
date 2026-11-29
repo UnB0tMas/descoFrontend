@@ -1,0 +1,56 @@
+/* Identidad visual del login DESCO, sin librerías ni imágenes externas. */
+:host { display: contents; }
+.connection-mask {
+  --mask-bg: #f4f7fb;
+  --mask-text: #172033;
+  --mask-muted: #667085;
+  --mask-primary: #2563eb;
+  --mask-track: #dbe5f3;
+  --mask-mark: #fff;
+  --mask-border: #bfdbfe;
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  border: 0;
+  padding: 24px;
+  background: var(--mask-bg);
+  color: var(--mask-text);
+  overflow: hidden;
+  z-index: 2147483647;
+  font-family: Manrope, system-ui, sans-serif;
+}
+.connection-mask[open] { display: grid; place-items: center; }
+.connection-mask::backdrop { background: var(--mask-bg); }
+.connection-dark {
+  --mask-bg: #050505;
+  --mask-text: #f8fafc;
+  --mask-muted: #a3a3a3;
+  --mask-primary: #60a5fa;
+  --mask-track: #1d2635;
+  --mask-mark: #0d0d0d;
+  --mask-border: #1d4ed8;
+  color-scheme: dark;
+}
+.connection-content { display: grid; justify-items: center; width: min(100%, 320px); text-align: center; }
+.connection-orbit { position: relative; display: grid; place-items: center; width: 120px; height: 120px; margin-bottom: 22px; }
+.connection-rings { position: absolute; inset: 0; width: 100%; height: 100%; }
+.connection-track { stroke: var(--mask-track); }
+.connection-ring { stroke: var(--mask-primary); transform-origin: 60px 60px; }
+.ring-outer { animation: desco-rotate 1.75s linear infinite; }
+.ring-inner { opacity: .65; animation: desco-rotate 2.8s linear infinite reverse; }
+.connection-mark { display: grid; place-items: center; width: 59px; height: 59px; border: 1px solid var(--mask-border); border-radius: 19px; color: var(--mask-primary); background: var(--mask-mark); font-size: 25px; box-shadow: 0 8px 24px rgb(37 99 235 / .12); }
+.connection-brand { font-size: 24px; line-height: 1.1; font-weight: 800; letter-spacing: .15em; padding-left: .15em; }
+.connection-unit { font-size: 12px; font-weight: 600; color: var(--mask-muted); margin-top: 6px; }
+.connection-content h1 { margin: 28px 0 12px; font-size: 14px; font-weight: 650; color: var(--mask-text); }
+.connection-progress { position: relative; overflow: hidden; width: 108px; height: 3px; border-radius: 20px; background: var(--mask-track); }
+.connection-progress span { display: block; width: 36%; height: 100%; background: var(--mask-primary); border-radius: inherit; animation: desco-flow 1.6s ease-in-out infinite; }
+@keyframes desco-rotate { to { transform: rotate(360deg); } }
+@keyframes desco-flow { 0% { transform: translateX(-100%); } 100% { transform: translateX(380%); } }
+@media (prefers-reduced-motion: reduce) {
+  .connection-ring, .connection-progress span { animation: none; }
+  .connection-progress span { margin: auto; }
+}

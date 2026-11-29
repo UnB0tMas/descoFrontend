@@ -11,6 +11,7 @@ import {
   throwError,
 } from 'rxjs';
 
+import { isAvailabilityFailure } from '../../../../../../core/availability/render-availability.policy';
 import { AccessService } from '../../../../../../core/access/access.service';
 import { SKIP_SESSION_REFRESH } from '../../../../../../core/http/context/http-context.tokens';
 import { SessionStore } from '../../../../../../core/session/session.store';
@@ -46,7 +47,7 @@ export const sessionRefreshInterceptor: HttpInterceptorFn = (request, next) => {
     if (!refreshInFlight$) {
       refreshInFlight$ = defer(() => refreshUseCase.execute()).pipe(
         catchError((error: unknown) => {
-          invalidateSession();
+          if (!isAvailabilityFailure(error)) invalidateSession();
           return throwError(() => error);
         }),
         finalize(() => { refreshInFlight$ = null; }),

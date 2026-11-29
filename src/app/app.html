@@ -1,1 +1,16 @@
-<router-outlet />
+<div class="app-route-content"
+  [style.display]="initialNavigationPending() || initialNavigationFailed() ? 'none' : null"
+  [attr.inert]="showLoading() ? '' : null"
+  [attr.aria-hidden]="showLoading() || initialNavigationPending() || initialNavigationFailed() ? 'true' : null">
+  <router-outlet />
+</div>
+@if (showLoading()) {
+  <app-render-loader [reconnecting]="!initialNavigationPending()" />
+} @else if (initialNavigationFailed()) {
+  <main class="min-h-screen grid place-items-center px-6">
+    <div class="text-center" role="alert">
+      <p class="mb-4">No se pudo abrir la página.</p>
+      <button type="button" class="btn btn-primary" (click)="reload()">Reintentar</button>
+    </div>
+  </main>
+}

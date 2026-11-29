@@ -1,0 +1,18 @@
+<dialog #modal class="connection-mask" aria-labelledby="connection-title"
+  [class.connection-dark]="theme.isDark()" (cancel)="$event.preventDefault()">
+  <div class="connection-content" role="status" aria-live="polite" aria-busy="true">
+    <div class="connection-orbit" aria-hidden="true">
+      <svg class="connection-rings" viewBox="0 0 120 120" fill="none">
+        <circle class="connection-track" cx="60" cy="60" r="53" stroke-width="1.5" />
+        <circle class="connection-ring ring-outer" cx="60" cy="60" r="53" stroke-width="3" stroke-linecap="round" stroke-dasharray="88 245" />
+        <circle class="connection-track" cx="60" cy="60" r="43" stroke-width="1" />
+        <circle class="connection-ring ring-inner" cx="60" cy="60" r="43" stroke-width="2" stroke-linecap="round" stroke-dasharray="36 235" />
+      </svg>
+      <div class="connection-mark"><fa-icon [icon]="brandIcon" /></div>
+    </div>
+    <div class="connection-brand">DESCO</div>
+    <div class="connection-unit">UOT Sara Sara</div>
+    <h1 id="connection-title">{{ reconnecting() ? 'Restableciendo conexión' : 'Conectando al sistema' }}</h1>
+    <div class="connection-progress" aria-hidden="true"><span></span></div>
+  </div>
+</dialog>

@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { environment } from '../environments/environment';
 
 import {
   accesoRoutes,
@@ -18,7 +19,17 @@ import { recursosRoutes } from './features/recursos/recursos.routes';
 import { reportesControlRoutes } from './features/reportes-control/reportes-control.routes';
 import { uotContextGuard } from './features/uot/uot-context.guard';
 
+// Vista previa del componente real: solo existe en el build de desarrollo.
+const devPreviewRoutes: Routes = environment.production === false ? [
+  {
+    path: 'dev/loading',
+    loadComponent: () =>
+      import('./core/availability/render-loader').then((m) => m.RenderLoaderComponent),
+  },
+] : [];
+
 export const routes: Routes = [
+  ...devPreviewRoutes,
   ...accesoRoutes,
   {
     path: 'seleccionar-uot',

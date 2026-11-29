@@ -2,6 +2,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { computed, effect, inject, Injectable, PLATFORM_ID } from '@angular/core';
 import { AccessStore } from '../../../../../core/access/access.store';
 import { PermissionService } from '../../../../../core/access/permission.service';
+import { RenderAvailabilityService } from '../../../../../core/availability/render-availability.service';
 import { SessionStore } from '../../../../../core/session/session.store';
 import { UotContextStore } from '../../../../uot/state/uot-context.store';
 import { BASE_PATH } from '../../../../../infrastructure/openapi/generated';
@@ -19,6 +20,7 @@ export class ReportJobEventService {
   private readonly excel = inject(ExcelReportService);
   private readonly specials = inject(EspecialReportService);
   private readonly session = inject(SessionStore);
+  private readonly availability = inject(RenderAvailabilityService);
   private readonly access = inject(AccessStore);
   private readonly uot = inject(UotContextStore);
   private readonly perms = inject(PermissionService);
@@ -89,6 +91,8 @@ export class ReportJobEventService {
 
   private async read(scope: string, token: string, controller: AbortController): Promise<void> {
     try {
+      await this.availability.waitForConnection(controller.signal);
+      if (controller.signal.aborted || !this.valid(scope)) return;
       const response = await fetch(this.url, {
         headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
         cache: 'no-store', signal: controller.signal,

@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router, Routes } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
 
+import { isAvailabilityFailure } from '../../core/availability/render-availability.policy';
 import { AccessService } from '../../core/access/access.service';
 import { AccessStore } from '../../core/access/access.store';
 import { SessionStore } from '../../core/session/session.store';
@@ -43,7 +44,10 @@ export const authenticatedGuard: CanActivateFn = (_route, state) => {
         ? router.createUrlTree(['/cambio-password-obligatorio'])
         : true,
     ),
-    catchError(() => {
+    catchError((error: unknown) => {
+      if (isAvailabilityFailure(error)) {
+        return of(router.createUrlTree(['/service-unavailable']));
+      }
       session.clear();
       accessService.clear();
       return of(router.createUrlTree(['/login']));

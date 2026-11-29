@@ -1,4 +1,5 @@
 import { Injectable, effect, inject } from '@angular/core';
+import { RenderAvailabilityService } from '../../core/availability/render-availability.service';
 import { SessionStore } from '../../core/session/session.store';
 import { environment } from '../../../environments/environment';
 
@@ -6,6 +7,7 @@ import { environment } from '../../../environments/environment';
 @Injectable({ providedIn: 'root' })
 export class GestionDocumentariaRealtime {
   private readonly session = inject(SessionStore);
+  private readonly availability = inject(RenderAvailabilityService);
   private readonly endpoint = `${environment.apiBaseUrl}/api/v1/gestion-documentaria/eventos`;
   private readonly observers = new Set<() => void>();
   private controller: AbortController | null = null;
@@ -53,6 +55,8 @@ export class GestionDocumentariaRealtime {
   private async readStream(token: string, controller: AbortController, generation: number): Promise<void> {
     let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
     try {
+      await this.availability.waitForConnection(controller.signal);
+      if (controller.signal.aborted || generation !== this.generation) return;
       const response = await fetch(this.endpoint, {
         headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
         signal: controller.signal, cache: 'no-store', credentials: 'omit',

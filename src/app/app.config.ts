@@ -1,6 +1,7 @@
 import { ApplicationConfig, ErrorHandler, provideBrowserGlobalErrorListeners, provideZonelessChangeDetection, } from '@angular/core';
 import { provideHttpClient, withFetch, withInterceptors, } from '@angular/common/http';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withDisabledInitialNavigation } from '@angular/router';
+import { renderAvailabilityInterceptor } from './core/http/interceptors/render-availability.interceptor';
 import { GlobalErrorHandler } from './core/errors/global-error-handler';
 import { apiErrorInterceptor } from './core/http/interceptors/api-error.interceptor';
 import { correlationIdInterceptor } from './core/http/interceptors/correlation-id.interceptor';
@@ -41,8 +42,9 @@ export const appConfig: ApplicationConfig = {
     providers: [
         provideBrowserGlobalErrorListeners(),
         provideZonelessChangeDetection(),
-        provideRouter(routes),
+        provideRouter(routes, withDisabledInitialNavigation()),
         provideHttpClient(withFetch(), withInterceptors([
+            renderAvailabilityInterceptor,
             correlationIdInterceptor,
             deviceIdInterceptor,
             apiErrorInterceptor,
