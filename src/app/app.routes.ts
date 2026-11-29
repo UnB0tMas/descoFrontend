@@ -20,7 +20,7 @@ import { reportesControlRoutes } from './features/reportes-control/reportes-cont
 import { uotContextGuard } from './features/uot/uot-context.guard';
 
 // Vista previa del componente real: solo existe en el build de desarrollo.
-const devPreviewRoutes: Routes = environment.production === false ? [
+const devPreviewRoutes: Routes = !environment.production ? [
   {
     path: 'dev/loading',
     loadComponent: () =>

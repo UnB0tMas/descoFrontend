@@ -22,7 +22,7 @@ export class RenderAvailabilityService {
   private readonly access = inject(AccessStore);
   // Mismo flujo en ambos ambientes; la URL se obtiene del environment activo.
   readonly enabled: boolean = isPlatformBrowser(inject(PLATFORM_ID));
-  private readonly previewSignal = signal<boolean>(this.enabled && environment.production === false &&
+  private readonly previewSignal = signal<boolean>(this.enabled && !environment.production &&
     /^\/dev\/loading\/?$/.test(this.document.defaultView?.location.pathname ?? ''));
   readonly preview = this.previewSignal.asReadonly();
   private readonly api = environment.apiBaseUrl.replace(/\/+$/, '');
