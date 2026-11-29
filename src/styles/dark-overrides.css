@@ -36,8 +36,8 @@
   border-color: var(--desco-border) !important;
 }
 
-:is(html[data-theme='dark'], html.dark) .hover\\:bg-slate-50:hover,
-:is(html[data-theme='dark'], html.dark) .hover\\:bg-blue-50:hover {
+:is(html[data-theme='dark'], html.dark) [class~="hover:bg-slate-50"]:hover,
+:is(html[data-theme='dark'], html.dark) [class~="hover:bg-blue-50"]:hover {
   background-color: var(--desco-surface-hover) !important;
 }
 

@@ -1,4 +1,4 @@
 {
-  "apiBaseUrl": "",
-  "iaBaseUrl": ""
+  "apiBaseUrl": "https://api.rest-v1.win",
+  "iaBaseUrl": "https://unbotmas-desco-ia.hf.space"
 }

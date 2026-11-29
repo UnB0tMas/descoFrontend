@@ -9,8 +9,7 @@
     "build:dev": "ng build --configuration development",
     "build:prod": "node tools/validate-production.mjs && ng build --configuration production",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test",
-    "serve:ssr:desco_frontend": "node dist/desco_frontend/server/server.mjs"
+    "test": "ng test"
   },
   "prettier": {
     "printWidth": 100,
@@ -69,5 +68,8 @@
     "karma-jasmine": "~5.1.0",
     "karma-jasmine-html-reporter": "~2.1.0",
     "typescript": "~5.9.2"
+  },
+  "engines": {
+    "node": "22.x"
   }
 }

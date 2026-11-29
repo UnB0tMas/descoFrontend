@@ -1,6 +1,5 @@
 import { ApplicationConfig, ErrorHandler, provideBrowserGlobalErrorListeners, provideZonelessChangeDetection, } from '@angular/core';
 import { provideHttpClient, withFetch, withInterceptors, } from '@angular/common/http';
-import { provideClientHydration, withEventReplay, } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { GlobalErrorHandler } from './core/errors/global-error-handler';
 import { apiErrorInterceptor } from './core/http/interceptors/api-error.interceptor';
@@ -43,7 +42,6 @@ export const appConfig: ApplicationConfig = {
         provideBrowserGlobalErrorListeners(),
         provideZonelessChangeDetection(),
         provideRouter(routes),
-        provideClientHydration(withEventReplay()),
         provideHttpClient(withFetch(), withInterceptors([
             correlationIdInterceptor,
             deviceIdInterceptor,
