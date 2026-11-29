@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { firstValueFrom, timeout } from 'rxjs';
 import { BASE_PATH } from '../../../../../../infrastructure/openapi/generated';
+import { environment } from '../../../../../../../environments/environment';
 import type { IaGateway } from '../../../application/port/inteligencia.gateway';
 import type { IaScope, IaMode, IaFrame, IaReport, IaHistory } from '../../../domain/inteligencia.model';
 interface Envelope<T> { exitoso: boolean; datos: T; }
@@ -42,7 +43,7 @@ export class InteligenciaHttpAdapter implements IaGateway {
     const abort = () => local.abort(); signal.addEventListener('abort', abort, { once: true });
     const timer = setTimeout(abort, 60000);
     try {
-      const r = await fetch(`/ia/api${path}`, { method, signal: local.signal, cache: 'no-store', credentials: 'omit',
+      const r = await fetch(`${environment.iaBaseUrl}/api${path}`, { method, signal: local.signal, cache: 'no-store', credentials: 'omit',
         headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': typeof body === 'string' ? 'application/json' : body.type } : {}) }, body });
       console.info('[IA] Resultado', method, path.split('?')[0], r.status, Math.round(performance.now() - started), 'ms', r.headers.get('X-IA-Correlation'));
       if (!r.ok) {

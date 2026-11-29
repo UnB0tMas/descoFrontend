@@ -1,13 +1,2 @@
-export const environment = {
-  production: true,
-  appName: 'DESCO',
-  apiBaseUrl: 'http://localhost:8080',
-  openApiUrl: 'http://localhost:8080/v3/api-docs',
-  defaultPageSize: 20,
-  maxPageSize: 200,
-  map: {
-    defaultLatitude: -15.2497,
-    defaultLongitude: -73.2478,
-    defaultZoom: 12,
-  },
-} as const;
+// Configuración predeterminada: desarrollo. Angular reemplaza este archivo en PROD.
+export { environment } from './environment.development';

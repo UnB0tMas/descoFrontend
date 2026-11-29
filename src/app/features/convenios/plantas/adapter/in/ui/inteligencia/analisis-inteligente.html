@@ -60,7 +60,7 @@
       <div class="ia-result-overview">
         <div class="ia-result-heading">
           <span class="ia-result-icon" aria-hidden="true"><fa-icon [icon]="icons.check"/></span>
-          <div class="ia-result-title"><h3>Resultados del análisis</h3><span>{{ labels[r.modo] }} · {{ diagnosisLabel(r.diagnostico?.estado || 'sin_hallazgos') }}</span></div>
+          <div class="ia-result-title"><h3>Resultados del análisis</h3><span>{{ labels[r.modo] }}</span></div>
           <div class="ia-result-actions">
             <app-button label="Descartar" tone="ghost" [icon]="icons.close" [disabled]="busy()" (pressed)="cancel()"/>
             <app-button label="Ver resultados" tone="primary" [icon]="icons.eye" [loading]="busy()" loadingLabel="Preparando…" (pressed)="openResults()"/>
@@ -69,10 +69,10 @@
         @if (resultFindings().length) {
           <div class="ia-result-findings ia-overview-findings" aria-label="Hallazgos detectados">
             @for (h of resultFindings(); track h.clase) {
-              <div class="ia-result-row"><div><strong>{{ h.nombre }}</strong><span>{{ diagnosisLabel(h.estado) }}</span></div><span class="ia-confidence">{{ confidenceText(h.confianza_pct, h.confianza) }}</span></div>
+              <div class="ia-result-row"><div><strong>{{ h.nombre }}</strong></div><span class="ia-confidence">{{ confidenceText(h.confianza_pct ?? undefined) }}</span></div>
             }
           </div>
-        }
+        } @else { <p class="ia-muted">{{ emptyFindingText(r.diagnostico) }}</p> }
         <ng-container [ngTemplateOutlet]="metrics" [ngTemplateOutletContext]="{ $implicit: r.resumen }"/>
       </div>
     } @else {
@@ -86,30 +86,15 @@
         @if (summary(); as s) { <ng-container [ngTemplateOutlet]="metrics" [ngTemplateOutletContext]="{ $implicit: s }"/> }
         @if (frame(); as f) {
           <div class="ia-live-findings">
-            <div class="ia-section-heading"><h3>Hallazgos</h3><span>{{ diagnosisLabel(f.diagnostico?.estado || 'sin_hallazgos') }}</span></div>
-            @for (d of f.diagnostico?.hallazgos || []; track d.clase) {
-              @if (d.clase !== 'healthy') {
-                <div class="ia-row"><span>{{ d.nombre }}</span><span class="ia-confidence">{{ confidenceText(d.confianza_pct, d.confianza) }}</span></div>
-              }
-            }
+            <div class="ia-section-heading"><h3>Hallazgos</h3><span>Confianza del modelo</span></div>
+            @for (d of displayFindings(f.diagnostico); track d.clase) {
+              <div class="ia-row"><span>{{ d.nombre }}</span><span class="ia-confidence">{{ confidenceText(d.confianza_pct ?? undefined) }}</span></div>
+            } @empty { <p class="ia-muted">{{ emptyFindingText(f.diagnostico) }}</p> }
           </div>
         }
       }
     }
   } @else { <p class="ia-muted">Análisis no disponible.</p> }
-</app-section-panel>
-<app-section-panel title="Historial de evaluaciones">
-  <app-button panelActions label="Actualizar" [icon]="icons.refresh" [loading]="historyBusy()" [disabled]="busy() || historyBusy()" (pressed)="loadHistory()"/>
-  <div class="ia-history-list">
-  @if (historyBusy()) { <app-loading-state title="Consultando evaluaciones" [compact]="true" [rows]="1"/> } @else {
-  @for (row of history(); track row.analisisId) {
-    <details class="ia-history">
-      <summary><span class="ia-history-chevron" aria-hidden="true"></span><strong>{{ labels[row.modo] }}</strong><span class="ia-history-date">{{ row.fechaRegistro | date:'dd/MM/yyyy HH:mm' }}</span></summary>
-      <p>{{ row.resultado }}</p>
-    </details>
-  } @empty { <p class="ia-empty">Sin evaluaciones registradas.</p> }
-  }
-  </div>
 </app-section-panel>
 <ng-template #metrics let-s>
   <div class="ia-metrics" aria-label="Conteo aproximado de elementos visibles">
@@ -146,23 +131,9 @@
           <section class="ia-result-detail">
             <div class="ia-section-heading"><h3>Hallazgos</h3><span>Confianza del modelo</span></div>
             <div class="ia-result-findings">
-              @if (r.diagnostico) {
-                @for (h of resultFindings(); track h.clase) {
-                  <div class="ia-result-row"><div><strong>{{ h.nombre }}</strong><span>{{ diagnosisLabel(h.estado) }}</span></div><span class="ia-confidence">{{ confidenceText(h.confianza_pct, h.confianza) }}</span></div>
-                } @empty { <p class="ia-muted">{{ diagnosisLabel(r.diagnostico.estado) }}</p> }
-              } @else {
-                @for (o of r.elementos; track o.id) {
-                  @for (h of o.hallazgos; track h.clase) {
-                    @if (h.clase !== 'healthy') {
-                      <div class="ia-result-row"><div><strong>{{ h.nombre }}</strong><span>{{ organNames[o.organo] || 'Zona observada' }}</span></div><span class="ia-confidence">{{ confidenceText(h.confianza_pct, h.confianza_maxima) }}</span></div>
-                    }
-                  }
-                }
-                @for (h of r.hallazgos_sin_atribucion; track $index) {
-                  <div class="ia-result-row"><div><strong>{{ h.nombre }}</strong><span>Sin zona identificada</span></div><span class="ia-confidence">{{ confidenceText(h.confianza_pct, h.confianza) }}</span></div>
-                }
-                @if (!findingCount()) { <p class="ia-muted">Sin hallazgos concluyentes.</p> }
-              }
+              @for (h of resultFindings(); track h.clase) {
+                <div class="ia-result-row"><div><strong>{{ h.nombre }}</strong></div><span class="ia-confidence">{{ confidenceText(h.confianza_pct ?? undefined) }}</span></div>
+              } @empty { <p class="ia-muted">{{ emptyFindingText(r.diagnostico) }}</p> }
             </div>
             @if (!evidenceUrls().length) { <p class="ia-count-note">Sin imágenes disponibles.</p> }
             <label class="admin-field ia-review-field">Resultado revisado<textarea class="admin-input ia-review" rows="5" maxlength="12000" [ngModel]="review()" (ngModelChange)="review.set($event)" [disabled]="busy() || !editable"></textarea></label>

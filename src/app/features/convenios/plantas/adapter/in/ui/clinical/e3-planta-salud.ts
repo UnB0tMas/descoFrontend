@@ -9,6 +9,7 @@ import {ToastService} from '../../../../../../../shared/feedback/toast-center/to
 import {LocalDocumentApiService} from '../../../../../../../shared/files/local-document-api.service';
 import {mapOpenApiError} from '../../../../../../../infrastructure/openapi/openapi-http-error.mapper';
 import {AmbitoE3,CatalogosE3,EstadoPlantaE3} from '../../../../domain/planta-paltera.model';
+import {IA_MODES} from '../../../../domain/inteligencia.model';
 import {E3ClinicalService,AnalisisE3,ComentarioE3,EnfermedadDetalleE3,EnfermedadItemE3,TratamientoItemE3} from './e3-clinical.service';
 import {E3ExpedienteE4Service,NotaEnfermedadE4} from './e3-expediente-e4.service';
 import {E3EnfermedadDetalleComponent} from './e3-enfermedad-detalle';
@@ -20,6 +21,7 @@ import {E3FileDropzoneComponent} from './e3-file-dropzone';
 @Component({selector:'app-e3-planta-salud',standalone:true,imports:[CommonModule,FormsModule,FaIconComponent,E3EnfermedadDetalleComponent,ListViewSwitchComponent,DataTableComponent,RecordCardComponent,E3FileDropzoneComponent],
  templateUrl:'./e3-planta-salud.html',styleUrl:'./e3-planta-salud.css',changeDetection:ChangeDetectionStrategy.OnPush})
 export class E3PlantaSaludComponent implements OnChanges {
+ readonly iaModeLabels=IA_MODES;
  readonly viewIcon=faEye;readonly treatmentIcon=faArrowRight;readonly editIcon=faPen;readonly controlIcon=faCheck;readonly removeIcon=faTrash;
  @Input({required:true}) ambito!:AmbitoE3;
  @Input({required:true}) plantaId!:number;

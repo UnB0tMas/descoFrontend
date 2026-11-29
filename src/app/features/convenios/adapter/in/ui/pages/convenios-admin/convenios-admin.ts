@@ -53,7 +53,7 @@ export class ConveniosAdminPage implements OnInit {
 
   readonly editable = this.permission.has('ORGANIZACIONES_EDITAR');
   readonly canViewUsers = this.permission.has('USUARIOS_LISTAR');
-  readonly canEditUsers = this.permission.has('USUARIOS_EDITAR');
+  readonly canEditUsers = this.permission.hasAny(['USUARIOS_EDITAR', 'APAPPSS_ACCESOS_ADMINISTRAR']);
   readonly moduleCode = 'COMERCIALIZACION_ASOCIATIVA';
 
   readonly tab = signal<AdminTab>('convenios');

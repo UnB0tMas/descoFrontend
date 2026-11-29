@@ -1,7 +1,9 @@
 import {inject,Injectable} from '@angular/core';
 import {HttpClient,HttpHeaders,HttpParams} from '@angular/common/http';
 import {map,Observable} from 'rxjs';
+import {BASE_PATH} from '../../../../../../../infrastructure/openapi/generated';
 import {AmbitoE3,EstadisticasE3,FiltrosE3,PaginaE3} from '../../../../domain/planta-paltera.model';
+import type {IaMode} from '../../../../domain/inteligencia.model';
 
 interface Envelope<T>{exitoso:boolean;codigo:string;mensaje:string;datos:T}
 export type EstadoEpisodioE3='VIGENTE'|'RECUPERADA'|'NO_CONTROLADA'|'ELIMINADA';
@@ -11,7 +13,7 @@ export interface TratamientoItemE3{tratamientoId:number;catalogoTratamientoId:nu
  resultado?:string;comentario?:string;fechaAplicacion:string;fechaRegistro:string;usuarioId:number;usuarioNombre?:string;modificadoPorUsuarioId?:number;modificadoPorNombre?:string;modificadoEn?:string}
 export interface EnfermedadDetalleE3 extends EnfermedadItemE3{plantaId:number;observacion?:string;motivoCierre?:string;
  usuarioCuracionId?:number;curadoPor?:string;usuarioEliminacionId?:number;eliminadoPor?:string;fechaEliminacion?:string;tratamientos:TratamientoItemE3[]}
-export interface ComentarioE3{comentarioId:number;comentario:string;usuarioId:number;usuarioNombre?:string;fechaHora:string}
+export interface ComentarioE3{comentarioId:number;comentario:string;usuarioId:number;usuarioNombre?:string;fechaHora:string;origen?:'MANUAL'|'IA';modoAnalisis?:IaMode}
 export interface AnalisisE3{plantaId:number;estadoPlanta:string;totalEnfermedades:number;enfermedadesVigentes:number;
  enfermedadesRecuperadas:number;enfermedadesNoControladas:number;tratamientosAplicados:number;totalComentarios:number;ultimoTratamiento?:string}
 export interface ArchivoPlantaE3{
@@ -24,7 +26,7 @@ export interface ListadoE3<T>{items:T[]}
 @Injectable({providedIn:'root'})
 export class E3ClinicalService {
  private readonly http=inject(HttpClient);
- private readonly base='/api/v1/apappss/plantas';
+ private readonly base=`${inject(BASE_PATH).replace(/\/$/,'')}/api/v1/apappss/plantas`;
  private params(a:AmbitoE3):HttpParams{let p=new HttpParams().set('uotId',a.uotId).set('convenioId',a.convenioId).set('predioId',a.predioId);if(a.parcelaCultivoId)p=p.set('parcelaCultivoId',a.parcelaCultivoId);return p}
  private endpoint(id:number){return `${this.base}/${encodeURIComponent(id)}`}
  private unwrap<T>(o:Observable<Envelope<T>>):Observable<T>{return o.pipe(map(r=>{

@@ -31,12 +31,14 @@ import {E3FileDropzoneComponent} from './clinical/e3-file-dropzone';
 import {AmbitoE3,CatalogosE3,DetalleE3,EstadoE3,EstadisticasE3,FilaE3,PaginaE3,PlantaE3,TipoActuacionE3,TipoProduccionE3} from '../../../domain/planta-paltera.model';
 
 import {AnalisisInteligenteComponent} from './inteligencia/analisis-inteligente';
+import {IA_MODES} from '../../../domain/inteligencia.model';
 
 type Pestaña='inteligencia'|'general'|'enfermedades'|'tratamientos'|'comentarios'|'produccion'|'evidencias';
 @Component({selector:'app-plantas-e3-page',standalone:true,
  imports:[AnalisisInteligenteComponent,CommonModule,FormsModule,RouterLink,FaIconComponent,ChartCardComponent,PaginatorComponent,RecordCardComponent,ListViewSwitchComponent,DataTableComponent,LoadingStateComponent,EmptyStateComponent,ActionConfirmDialogComponent,E3ExpedienteGraficosComponent,E3PlantaSaludComponent,E3FileDropzoneComponent],
  templateUrl:'./plantas-e3.html',styleUrl:'./plantas-e3.css',changeDetection:ChangeDetectionStrategy.OnPush})
 export class PlantasE3Page implements OnInit,OnChanges {
+ readonly iaModeLabels=IA_MODES;
  @Input() convenioId=0;
  @Input() predioInicial=0;
  @Input() plantaInicial=0;
@@ -532,6 +534,10 @@ export class PlantasE3Page implements OnInit,OnChanges {
    console.error('[APAPPSS] Error en expediente de planta',e);}});
  }
  cerrarDetalle():void{if(this.saving())return;this.detail.set(null);this.ambitoDetalle.set(null);this.cerrarExpediente();}
+ onIaRegistered(plantaId:number):void{
+  if(this.detail()?.plantaId!==plantaId)return;
+  this.cambiarTab('comentarios');this.refreshDetail(plantaId);
+ }
  cambiarTab(tab:Pestaña):void{if(tab==='tratamientos')this.enfermedadEnFoco.set(0);this.tab.set(tab);if(tab==='evidencias')this.loadArchivos();}
  abrirTratamientos(episodioId:number):void{this.enfermedadEnFoco.set(episodioId);this.tab.set('tratamientos');}
  loadArchivos():void{

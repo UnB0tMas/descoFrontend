@@ -92,7 +92,9 @@
   }@else if(!cargando()){<p class="e3-clinical-empty">{{enfermedades().length?'Selecciona una enfermedad.':'Sin enfermedades registradas.'}}</p>}
  }
  @if(modo==='comentarios'){
-  <div class="e3-clinical-comments">@for(c of comentarios();track c.comentarioId){<app-record-card><p>{{c.comentario}}</p>
+  <div class="e3-clinical-comments">@for(c of comentarios();track c.comentarioId){<app-record-card>
+   @if(c.origen==='IA'){<div class="e3-clinical-actions"><span class="admin-status">Con ayuda de IA</span>@if(c.modoAnalisis){<small>{{iaModeLabels[c.modoAnalisis]}}</small>}</div>}
+   <p>{{c.comentario}}</p>
    <small>{{c.usuarioNombre||'Usuario registrado'}} · {{c.fechaHora|date:'dd/MM/yyyy HH:mm'}}</small></app-record-card>
    }@empty{<div class="e3-clinical-empty">Sin comentarios.</div>}</div>
  }

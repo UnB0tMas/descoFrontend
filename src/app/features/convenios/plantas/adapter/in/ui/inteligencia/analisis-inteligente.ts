@@ -1,30 +1,30 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, Input, OnChanges, OnDestroy, ViewChild, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, Output, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { faCamera, faVideo, faPause, faPlay, faCheck, faXmark, faUpload, faLeaf, faTree, faCodeBranch, faSeedling, faRotate, faEye, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons';
+import { faCamera, faVideo, faPause, faPlay, faCheck, faXmark, faUpload, faLeaf, faTree, faCodeBranch, faSeedling, faEye, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import { AppButtonComponent } from '../../../../../../../shared/actions/app-button/app-button';
 import { SectionPanelComponent } from '../../../../../../../shared/layout/section-panel/section-panel';
 import { AnalysisMediaComponent } from '../../../../../../../shared/media/analysis-media/analysis-media';
 import { ActionConfirmDialogComponent } from '../../../../../../../shared/feedback/action-confirm-dialog/action-confirm-dialog';
-import { LoadingStateComponent } from '../../../../../../../shared/data-display/loading-state/loading-state';
-import { validationMessage, validationCode, suggestedMode, errorMessage, diagnosisLabel, percentText, canFinalize, canRegister } from '../../../../domain/inteligencia-presentacion';
+import { validationMessage, validationCode, suggestedMode, errorMessage, displayFindings, emptyFindingText, percentText, canFinalize, canRegister, isolatedGeneralOrgan } from '../../../../domain/inteligencia-presentacion';
 import { ToastService } from '../../../../../../../shared/feedback/toast-center/toast.service';
 import { IdempotencyKeyService } from '../../../../../../../core/http/services/idempotency-key.service';
 import { InteligenciaUseCase } from '../../../../application/use-case/inteligencia.use-case';
 import { IA_GATEWAY } from '../../../../application/port/inteligencia.gateway';
 import { InteligenciaHttpAdapter, IaHttpError } from '../../../out/http/inteligencia-http.adapter';
-import { IA_MODES, IaMode, IaScope, IaFrame, IaReport, IaHistory } from '../../../../domain/inteligencia.model';
+import { IA_MODES, IaMode, IaScope, IaFrame, IaReport } from '../../../../domain/inteligencia.model';
 import type { AmbitoE3 } from '../../../../domain/planta-paltera.model';
 
 @Component({ selector: 'app-analisis-inteligente', standalone: true,
-  imports: [CommonModule, FormsModule, FaIconComponent, AppButtonComponent, SectionPanelComponent, AnalysisMediaComponent, ActionConfirmDialogComponent, LoadingStateComponent],
+  imports: [CommonModule, FormsModule, FaIconComponent, AppButtonComponent, SectionPanelComponent, AnalysisMediaComponent, ActionConfirmDialogComponent],
   providers: [InteligenciaHttpAdapter, { provide: IA_GATEWAY, useExisting: InteligenciaHttpAdapter }, InteligenciaUseCase],
   templateUrl: './analisis-inteligente.html', styleUrl: './analisis-inteligente.css', changeDetection: ChangeDetectionStrategy.OnPush })
 export class AnalisisInteligenteComponent implements OnChanges, OnDestroy {
   @Input({ required: true }) ambito!: AmbitoE3;
   @Input({ required: true }) plantaId!: number;
   @Input() editable = false;
+  @Output() readonly registered = new EventEmitter<number>();
   @ViewChild(AnalysisMediaComponent) private media!: AnalysisMediaComponent;
   @ViewChild('resultsDialog', { static: true }) private resultsDialog?: ElementRef<HTMLDialogElement>;
   @ViewChild('loadingDialog', { static: true }) private loadingDialog?: ElementRef<HTMLDialogElement>;
@@ -36,12 +36,13 @@ export class AnalisisInteligenteComponent implements OnChanges, OnDestroy {
   private readonly toast = inject(ToastService);
   private readonly keys = inject(IdempotencyKeyService);
   readonly confidenceText = percentText;
-  readonly diagnosisLabel = diagnosisLabel;
+  readonly emptyFindingText = emptyFindingText;
+  readonly displayFindings = displayFindings;
   readonly operationLabel = signal('');
   readonly modes = [{id:'general',icon:faTree},{id:'hojas',icon:faLeaf},{id:'tallos',icon:faCodeBranch},{id:'frutos',icon:faSeedling}] as const;
   readonly labels = IA_MODES;
   readonly organNames: Record<string,string> = { arbol:'Árbol', hoja:'Hoja', tallo:'Tallo', fruto:'Fruto' };
-  readonly icons = {camera:faCamera,video:faVideo,pause:faPause,play:faPlay,check:faCheck,close:faXmark,upload:faUpload,refresh:faRotate,eye:faEye,warning:faTriangleExclamation};
+  readonly icons = {camera:faCamera,video:faVideo,pause:faPause,play:faPlay,check:faCheck,close:faXmark,upload:faUpload,eye:faEye,warning:faTriangleExclamation};
   readonly mode = signal<IaMode>('general');
   readonly source = signal<'video'|'foto'>('video');
   readonly session = signal('');
@@ -51,17 +52,19 @@ export class AnalisisInteligenteComponent implements OnChanges, OnDestroy {
   readonly latestCompleted = signal(false);
   readonly frame = signal<IaFrame|null>(null);
   readonly report = signal<IaReport|null>(null);
-  readonly history = signal<IaHistory[]>([]);
-  readonly historyBusy = signal(false);
   readonly message = signal('');
   readonly review = signal('');
   readonly latency = signal(0);
   readonly evidenceUrls = signal<string[]>([]);
   readonly selectedEvidence = signal(0);
   readonly saveError = signal('');
-  readonly resultFindings = computed(() => this.report()?.diagnostico?.hallazgos.filter(h => h.clase !== 'healthy') ?? []);
+  readonly resultFindings = computed(() => {
+    const r = this.report();
+    return r ? displayFindings(r.diagnostico, r.elementos) : [];
+  });
   readonly rejected = computed(() => { const f = this.frame(); return !!f && !f.validacion.aceptada; });
   readonly rejectedUrl = signal('');
+  private readonly discardUnverifiedSession = signal(false);
   readonly rejectionTitle = computed(() => {
     const v = this.frame()?.validacion;
     if (!v || v.aceptada) return 'Captura no válida';
@@ -77,13 +80,9 @@ export class AnalisisInteligenteComponent implements OnChanges, OnDestroy {
     const v = this.frame()?.validacion;
     return v && !v.aceptada ? validationMessage(v, this.mode()) : '';
   });
-  readonly findingCount = computed(() => {
-    const r = this.report();
-    return r ? r.elementos.reduce((total, o) => total + o.hallazgos.filter(h => h.clase !== 'healthy').length, 0) + r.hallazgos_sin_atribucion.length : 0;
-  });
   readonly liveHasFindings = computed(() => !!this.frame()?.validacion.aceptada && this.frame()!.detecciones.some(d => d.clase !== 'healthy'));
   readonly canFinish = computed(() => this.editable && !!this.session() && !this.busy() && !this.report() && this.latestCompleted() && canFinalize(this.frame()));
-  readonly canChange = computed(() => this.editable && !this.busy() && !this.running() && !this.report() && (this.frame()?.resumen.fotogramas_autorizados ?? 0) === 0);
+  readonly canChange = computed(() => this.editable && !this.busy() && !this.running() && !this.report() && (this.discardUnverifiedSession() || (this.frame()?.resumen.fotogramas_autorizados ?? 0) === 0));
   readonly suggested = computed(() => {
     const f = this.frame(); return f && this.canChange() ? suggestedMode(f.validacion, this.mode()) : null;
   });
@@ -109,7 +108,7 @@ export class AnalisisInteligenteComponent implements OnChanges, OnDestroy {
       if (!this.editable) this.reset();
       return;
     }
-    this.reset(); this.scope = next; this.history.set([]); void this.loadHistory();
+    this.reset(); this.scope = next;
   }
   private current(g: number): boolean { return !this.destroyed && this.generation === g; }
   async chooseMode(mode: IaMode, reusePhoto = false): Promise<void> {
@@ -155,7 +154,7 @@ export class AnalisisInteligenteComponent implements OnChanges, OnDestroy {
     }
   }
   private clearCapture(): void {
-    this.closeRejection(); this.pause(); this.session.set(''); this.frame.set(null); this.latestCompleted.set(false); this.lastPhoto = undefined;
+    this.closeRejection(); this.pause(); this.discardUnverifiedSession.set(false); this.session.set(''); this.frame.set(null); this.latestCompleted.set(false); this.lastPhoto = undefined;
     this.message.set(''); this.latency.set(0); this.lastAcceptedBlob = undefined; this.resetVideoStreak(); this.media?.clear();
   }
   private error(error: unknown): string {
@@ -176,6 +175,12 @@ export class AnalisisInteligenteComponent implements OnChanges, OnDestroy {
     const g = this.generation; this.busy.set(true); this.message.set(''); this.operationLabel.set('Abriendo cámara');
     this.openLoading(g);
     try {
+      // No reutilizar una sesión que Python autorizó sin evidencia suficiente.
+      if (this.discardUnverifiedSession()) {
+        await this.closeCurrent();
+        if (!this.current(g)) return;
+        this.clearCapture();
+      }
       await this.media.start();
       if (!this.current(g) || !this.media.active()) return;
       this.preview.set(true);
@@ -263,7 +268,28 @@ export class AnalisisInteligenteComponent implements OnChanges, OnDestroy {
     const started = performance.now();
     const r = await this.gateway.frame(this.scope!, this.session(), blob, photo, this.abort.signal);
     if (!this.current(g)) return;
-    this.frame.set(r); this.latency.set(Math.round(performance.now()-started));
+    this.latency.set(Math.round(performance.now()-started));
+    if (isolatedGeneralOrgan(r, this.mode())) {
+      // Estado local de presentación; no altera el informe ni el comprobante de Python.
+      // La sesión se descarta completa para que su captura autorizada no se acumule.
+      this.discardUnverifiedSession.set(true);
+      this.pause(); this.lastAcceptedBlob = undefined;
+      this.frame.set({ ...r, validacion: { ...r.validacion,
+        aceptada: false, codigo: 'confianza_insuficiente', codigo_normalizado: 'confianza_insuficiente',
+        modo_sugerido: null }, acciones: { puede_finalizar: false, puede_registrar: false } });
+      this.recordRejection(blob);
+      this.message.set(''); this.latestCompleted.set(true);
+      try {
+        await this.closeCurrent();
+        if (this.current(g)) this.session.set('');
+      } catch {
+        // Si no se pudo cerrar, start/chooseMode/takePhoto vuelven a exigir el cierre.
+        // El estado local permanece rechazado y no habilita finalizar ni guardar.
+        console.debug('[IA] Sesión no validada pendiente de cierre');
+      }
+      return;
+    }
+    this.frame.set(r);
     if (!r.validacion.aceptada) {
       this.media.clear();
       if (photo) this.recordRejection(blob);
@@ -371,7 +397,11 @@ export class AnalisisInteligenteComponent implements OnChanges, OnDestroy {
     this.busy.set(true); this.saveError.set(''); this.operationLabel.set('Guardando evaluación');
     try {
       await this.gateway.save(this.scope, report, text, this.saveKey);
-      if (this.current(g)) { this.toast.success('Análisis registrado.'); this.reset(); await this.loadHistory(); }
+      if (this.current(g)) {
+        const plantaId = this.scope.plantaId;
+        this.toast.success('Evaluación guardada en Comentarios.');
+        this.reset(); this.registered.emit(plantaId);
+      }
     } catch (error) { if (this.current(g)) this.saveError.set(this.error(error)); }
     finally { if (this.current(g)) { this.busy.set(false); this.operationLabel.set(''); } }
   }
@@ -399,14 +429,7 @@ export class AnalisisInteligenteComponent implements OnChanges, OnDestroy {
     const id = this.session(), scope = this.scope; this.generation++; this.abort.abort(); this.abort = new AbortController(); this.pause();
     if (id && scope) void this.gateway.close(scope,id).catch(() => console.debug('[IA] Sesión pendiente de caducidad'));
     for (const url of this.evidenceUrls()) URL.revokeObjectURL(url);
-    this.evidenceUrls.set([]); this.session.set(''); this.frame.set(null); this.latestCompleted.set(false); this.report.set(null); this.review.set(''); this.message.set(''); this.busy.set(false); this.operationLabel.set(''); this.historyBusy.set(false); this.lastPhoto = undefined; this.lastAcceptedBlob = undefined; this.resetVideoStreak(); this.latency.set(0); this.saveKey=''; this.saveText=''; this.media?.clear();
-  }
-  async loadHistory(): Promise<void> {
-    if (!this.scope || this.historyBusy()) return;
-    const g = this.generation; this.historyBusy.set(true);
-    try { const rows = await this.gateway.history(this.scope); if (this.current(g)) this.history.set(rows); }
-    catch { if (this.current(g)) this.toast.warning('No se pudo consultar el historial.'); }
-    finally { if (this.current(g)) this.historyBusy.set(false); }
+    this.evidenceUrls.set([]); this.discardUnverifiedSession.set(false); this.session.set(''); this.frame.set(null); this.latestCompleted.set(false); this.report.set(null); this.review.set(''); this.message.set(''); this.busy.set(false); this.operationLabel.set(''); this.lastPhoto = undefined; this.lastAcceptedBlob = undefined; this.resetVideoStreak(); this.latency.set(0); this.saveKey=''; this.saveText=''; this.media?.clear();
   }
   ngOnDestroy(): void { this.destroyed = true; this.reset(); }
 }

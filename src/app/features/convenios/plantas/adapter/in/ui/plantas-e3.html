@@ -270,7 +270,7 @@
         </section>
        }
        @if(tab()==='inteligencia'){
-        @if(ambitoDetalle();as ambito){<app-analisis-inteligente [ambito]="ambito" [plantaId]="d.plantaId" [editable]="puedeEditar()&&d.estado!=='MUERTA'&&d.estado!=='ELIMINADA'"/>}
+        @if(ambitoDetalle();as ambito){<app-analisis-inteligente [ambito]="ambito" [plantaId]="d.plantaId" [editable]="puedeEditar()&&d.estado!=='MUERTA'&&d.estado!=='ELIMINADA'" (registered)="onIaRegistered($event)"/>}
        }
        @if(tab()==='enfermedades'){
         @if(ambitoDetalle();as ambito){<app-e3-planta-salud modo="enfermedades" [ambito]="ambito" [plantaId]="d.plantaId" [estadoPlanta]="d.estado" [catalogos]="catalogs()" [editable]="puedeEditar()" (changed)="refreshDetail(d.plantaId)" (verTratamientos)="abrirTratamientos($event)"/>}
@@ -454,6 +454,7 @@
     @if(comentariosCargando()){<p role="status">Cargando comentarios…</p>}
     @else if(!comentarios().length){<p class="e3-hint">Sin comentarios todavía.</p>}
     @for(c of comentarios();track c.comentarioId){<article class="admin-detail-card e3-comentario">
+     @if(c.origen==='IA'){<div><span class="admin-status">Con ayuda de IA</span>@if(c.modoAnalisis){<small>{{iaModeLabels[c.modoAnalisis]}}</small>}</div>}
      <p>{{c.comentario}}</p><small>{{c.usuarioNombre||'Técnico registrado'}} · {{c.fechaHora|date:'dd/MM/yyyy HH:mm'}}</small>
     </article>}
     @if(puedeEditar()&&d.estado!=='MUERTA'&&d.estado!=='ELIMINADA'){

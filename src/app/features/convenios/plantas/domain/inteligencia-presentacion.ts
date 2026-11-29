@@ -1,4 +1,4 @@
-import { IA_MODES, type IaFrame, type IaMode, type IaReport, type IaValidation } from './inteligencia.model';
+import { IA_MODES, type IaFrame, type IaMode, type IaReport, type IaValidation, type IaDiagnosis, type IaOrgan } from './inteligencia.model';
 
 // Códigos de contrato 1.1; los anteriores se conservan durante la transición.
 const VALIDATION_CODES: Record<string, string> = {
@@ -54,7 +54,7 @@ export function errorMessage(status?: number, code?: string): string {
 const STATES: Record<string, string> = {
   no_evaluado: 'Captura no válida', sin_hallazgos: 'Sin hallazgos concluyentes',
   sin_sintomas_detectados: 'Sin síntomas reconocidos', incierto: 'Hallazgo incierto',
-  ambiguo: 'Hallazgos en conflicto', preliminar: 'Hallazgo preliminar', consistente: 'Hallazgo persistente',
+  ambiguo: 'Posibles afecciones', preliminar: 'Hallazgo preliminar', consistente: 'Hallazgo persistente',
 };
 export function diagnosisLabel(state?: string): string { return state && Object.prototype.hasOwnProperty.call(STATES, state) ? STATES[state] : 'Hallazgo preliminar'; }
 export function percentValue(value?: number, fraction?: number): number | null {
@@ -65,6 +65,25 @@ export function percentText(value?: number, fraction?: number): string {
   const result = percentValue(value, fraction);
   return result === null ? '—' : `${new Intl.NumberFormat('es-PE', { maximumFractionDigits: 2 }).format(result)} %`;
 }
+// Protección de la ventana: una zona aislada no acredita un árbol de palto.
+// No se usa el estado del diagnóstico ni se cambia el umbral del modelo.
+export function isolatedGeneralOrgan(frame: IaFrame, mode: IaMode): boolean {
+  if (mode !== 'general' || !frame.validacion.aceptada) return false;
+  if (frame.organos.some(o => o.organo === 'arbol')) return false;
+  const v = frame.validacion;
+  const threshold = percentValue(v.umbral_pct, v.umbral);
+  if (threshold !== null && threshold > 0 && v.organos_alternativos?.some(o => {
+    const confidence = percentValue(o.confianza_pct, o.confianza);
+    return o.organo === 'arbol' && confidence !== null && confidence >= threshold;
+  })) return false;
+  const isDetail = (organo: string) => organo === 'hoja' || organo === 'tallo' || organo === 'fruto';
+  if (frame.organos.length === 1 && isDetail(frame.organos[0].organo)) return true;
+  // El resumen también puede identificar un único elemento rastreado aunque
+  // la captura contenga varias regiones de inferencia del mismo elemento.
+  const counted = Object.entries(frame.resumen.organos).filter(([, count]) => count > 0);
+  return counted.length === 1 && counted[0][1] === 1 && isDetail(counted[0][0])
+    && frame.organos.every(o => o.organo === counted[0][0]);
+}
 export function canFinalize(frame: IaFrame | null): boolean {
   // Política de la ventana: la última captura debe ser válida. El servidor permite cerrar
   // capturas anteriores, pero aquí se requiere volver a enfocar antes de avanzar.
@@ -72,4 +91,51 @@ export function canFinalize(frame: IaFrame | null): boolean {
 }
 export function canRegister(report: IaReport | null): boolean {
   return !!report && report.resumen.fotogramas_autorizados > 0 && !!report.comprobante && (report.acciones?.puede_registrar ?? true);
+}
+
+// Proyección de presentación: no altera el diagnóstico ni el comprobante firmado.
+export interface IaDisplayFinding {
+  clase: string;
+  nombre: string;
+  confianza_pct: number | null;
+}
+
+export function displayFindings(diagnosis?: IaDiagnosis, organs: readonly IaOrgan[] = []): IaDisplayFinding[] {
+  const byClass = new Map<string, IaDisplayFinding>();
+  const add = (clase: string, nombre: string, pct?: number, fraction?: number): void => {
+    const name = nombre.trim();
+    if (clase === 'healthy' || !clase || !name) return;
+    const score = percentValue(pct, fraction);
+    const previous = byClass.get(clase);
+    if (!previous || (score ?? -1) > (previous.confianza_pct ?? -1)) {
+      byClass.set(clase, { clase, nombre: name, confianza_pct: score });
+    }
+  };
+  // El agregado de Python es autoritativo incluso si está vacío. No rescatar
+  // candidatos descartados por Python ni observaciones sin órgano de auditoría.
+  if (diagnosis) {
+    for (const f of diagnosis.hallazgos ?? []) add(f.clase, f.nombre, f.confianza_pct, f.confianza);
+  } else {
+    for (const o of organs) {
+      for (const f of o.hallazgos ?? []) add(f.clase, f.nombre, f.confianza_pct, f.confianza_maxima);
+    }
+  }
+  return [...byClass.values()].sort((a, b) => (b.confianza_pct ?? -1) - (a.confianza_pct ?? -1)
+    || a.clase.localeCompare(b.clase));
+}
+
+export function emptyFindingText(diagnosis?: IaDiagnosis): string {
+  return diagnosis?.estado === 'sin_sintomas_detectados' ? 'Sin síntomas reconocidos'
+    : diagnosis?.estado === 'no_evaluado' ? 'Captura no válida' : 'Sin hallazgos concluyentes';
+}
+
+export function draftReview(report: IaReport): string {
+  const names = displayFindings(report.diagnostico, report.elementos).map(f => f.nombre.toLocaleLowerCase('es-PE'));
+  if (!names.length) {
+    if (report.diagnostico?.estado === 'sin_sintomas_detectados') return 'Palto sin síntomas reconocidos en las zonas evaluadas.';
+    if (report.diagnostico?.estado === 'no_evaluado') return 'Evaluación no realizada.';
+    return 'Evaluación fitosanitaria sin hallazgos concluyentes.';
+  }
+  // Es un borrador editable, no una confirmación de enfermedad por el modelo.
+  return `Palto con posibles indicios de: ${names.join(', ')}.`.slice(0, 12000);
 }

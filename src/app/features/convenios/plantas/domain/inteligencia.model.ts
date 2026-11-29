@@ -1,6 +1,6 @@
 import type { AmbitoE3 } from './planta-paltera.model';
 export type IaMode = 'general' | 'hojas' | 'tallos' | 'frutos';
-export const IA_MODES: Record<IaMode, string> = { general: 'Árbol', hojas: 'Hojas', tallos: 'Tallos', frutos: 'Frutos' };
+export const IA_MODES: Record<IaMode, string> = { general: 'Análisis general', hojas: 'Hojas', tallos: 'Tallos', frutos: 'Frutos' };
 export interface IaScope { ambito: AmbitoE3; plantaId: number; }
 export interface IaActions { puede_finalizar: boolean; puede_registrar: boolean; }
 export interface IaValidation {
