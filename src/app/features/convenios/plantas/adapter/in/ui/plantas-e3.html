@@ -447,20 +447,11 @@
    </section>}
   </dialog>
  <dialog #comentariosDialog class="modal desco-modal gp-modal e3-modal e3-comentarios-dialog" (cancel)="$event.preventDefault();cerrarComentarios()">
-  @if(detail();as d){<section class="modal-box admin-modal-box admin-modal-box--wide e3-comentarios-box">
+  @if(comentariosDetalle();as d){<section class="modal-box admin-modal-box admin-modal-box--wide e3-comentarios-box">
    <header class="admin-modal-header"><div class="admin-modal-title-group"><div><p>Historial de observaciones</p><h2>Comentarios · {{d.codigo}}</h2></div></div>
     <button type="button" class="admin-icon-button" aria-label="Cerrar comentarios" [disabled]="saving()" (click)="cerrarComentarios()"><fa-icon [icon]="closeIcon"/></button></header>
    <div class="e3-comentarios-body">
-    @if(comentariosCargando()){<p role="status">Cargando comentarios…</p>}
-    @else if(!comentarios().length){<p class="e3-hint">Sin comentarios todavía.</p>}
-    @for(c of comentarios();track c.comentarioId){<article class="admin-detail-card e3-comentario">
-     @if(c.origen==='IA'){<div><span class="admin-status">Con ayuda de IA</span>@if(c.modoAnalisis){<small>{{iaModeLabels[c.modoAnalisis]}}</small>}</div>}
-     <p>{{c.comentario}}</p><small>{{c.usuarioNombre||'Técnico registrado'}} · {{c.fechaHora|date:'dd/MM/yyyy HH:mm'}}</small>
-    </article>}
-    @if(puedeEditar()&&d.estado!=='MUERTA'&&d.estado!=='ELIMINADA'){
-     <label class="admin-field">Añadir comentario<textarea class="admin-textarea" [(ngModel)]="comentarioNuevo" maxlength="1500" rows="3" placeholder="Observación técnica de esta planta"></textarea></label>
-     <button type="button" class="admin-primary-button" [disabled]="saving()||!comentarioNuevo.trim()" (click)="guardarComentario()">Registrar comentario</button>
-    }
+    @if(comentariosAmbito();as ambito){<app-e3-planta-salud modo="comentarios" [ambito]="ambito" [plantaId]="d.plantaId" [estadoPlanta]="d.estado" [catalogos]="catalogs()" [editable]="puedeEditar()" (changed)="listar()"/>}
    </div>
   </section>}
  </dialog>

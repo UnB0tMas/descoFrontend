@@ -3,7 +3,7 @@ import {ChangeDetectionStrategy,Component,ElementRef,EventEmitter,Input,OnChange
 import {FormsModule} from '@angular/forms';
 import {FaIconComponent} from '@fortawesome/angular-fontawesome';
 import {faEye,faArrowRight,faPen,faCheck,faTrash} from '@fortawesome/free-solid-svg-icons';
-import {finalize,forkJoin,of,switchMap} from 'rxjs';
+import {finalize,forkJoin,of,switchMap,firstValueFrom} from 'rxjs';
 import {PermissionService} from '../../../../../../../core/access/permission.service';
 import {ToastService} from '../../../../../../../shared/feedback/toast-center/toast.service';
 import {LocalDocumentApiService} from '../../../../../../../shared/files/local-document-api.service';
@@ -17,8 +17,12 @@ import {DataTableComponent} from '../../../../../../../shared/data-display/data-
 import {ListViewSwitchComponent} from '../../../../../../../shared/data-display/list-view-switch/list-view-switch';
 import {RecordCardComponent} from '../../../../../../../shared/data-display/record-card/record-card';
 import {E3FileDropzoneComponent} from './e3-file-dropzone';
+import {E3ComentarioCardComponent} from './e3-comentario-card';
+import {CommentAttachmentUploadService} from '../../../../../../../shared/files/comment-attachment-upload.service';
+import {AppAlertService} from '../../../../../../../shared/feedback/app-alert/app-alert.service';
+import {IdempotencyKeyService} from '../../../../../../../core/http/services/idempotency-key.service';
 
-@Component({selector:'app-e3-planta-salud',standalone:true,imports:[CommonModule,FormsModule,FaIconComponent,E3EnfermedadDetalleComponent,ListViewSwitchComponent,DataTableComponent,RecordCardComponent,E3FileDropzoneComponent],
+@Component({selector:'app-e3-planta-salud',standalone:true,imports:[CommonModule,FormsModule,FaIconComponent,E3EnfermedadDetalleComponent,ListViewSwitchComponent,DataTableComponent,RecordCardComponent,E3FileDropzoneComponent,E3ComentarioCardComponent],
  templateUrl:'./e3-planta-salud.html',styleUrl:'./e3-planta-salud.css',changeDetection:ChangeDetectionStrategy.OnPush})
 export class E3PlantaSaludComponent implements OnChanges {
  readonly iaModeLabels=IA_MODES;
@@ -40,6 +44,9 @@ export class E3PlantaSaludComponent implements OnChanges {
  private readonly api=inject(E3ClinicalService);
  private readonly ampliacion=inject(E3ExpedienteE4Service);
  private readonly archivosApi=inject(LocalDocumentApiService);
+ private readonly commentUploads=inject(CommentAttachmentUploadService);
+ private readonly alerts=inject(AppAlertService);
+ private readonly keys=inject(IdempotencyKeyService);
  private readonly permissions=inject(PermissionService);
  private readonly toast=inject(ToastService);
  readonly cargando=signal(false);readonly guardando=signal(false);readonly error=signal<string|null>(null);
@@ -62,6 +69,9 @@ export class E3PlantaSaludComponent implements OnChanges {
  tratamientoEditar:TratamientoItemE3|null=null;tratamientoEditarCatalogoId=0;tratamientoEditarFecha='';
  tratamientoEditarResultado='';tratamientoEditarComentario='';readonly guardandoEdicion=signal(false);
  comentarioGeneral='';comentarioEnfermedad='';
+ adjuntosComentario:File[]=[];
+ private readonly commentUploadKeys=new Map<File,string>();
+ private commentSaveKey='';private commentSavePayload='';
  readonly hoyLocal=this.hoy();
  private hoy(){const date=new Date();return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
  puedeModificar(){return this.editable&&this.estadoPlanta!=='MUERTA'&&this.estadoPlanta!=='ELIMINADA'&&this.analisis()?.estadoPlanta!=='MUERTA'&&this.analisis()?.estadoPlanta!=='ELIMINADA';}
@@ -108,17 +118,25 @@ export class E3PlantaSaludComponent implements OnChanges {
     error:e=>this.error.set(mapOpenApiError(e).message)
    });
  }
- registrarComentarioGeneral():void{
+ avisoComentario(message:string):void{this.alerts.openOnce({tone:'warning',title:'Comentario',message,confirmLabel:'Entendido'});}
+ seleccionarAdjuntosComentario(files:File[]):void{if(!this.guardando())this.adjuntosComentario=files;}
+ private limpiarComentario():void{this.comentarioGeneral='';this.adjuntosComentario=[];this.commentUploadKeys.clear();this.commentSaveKey='';this.commentSavePayload='';}
+ async registrarComentarioGeneral():Promise<void>{
   if(!this.puedeModificar()||!this.comentarioGeneral.trim()||this.guardando())return;
+  const ambito={...this.ambito}, plantaId=this.plantaId, texto=this.comentarioGeneral.trim(), files=[...this.adjuntosComentario];
   this.guardando.set(true);this.error.set(null);
-  this.api.registrarComentario(this.ambito,this.plantaId,this.comentarioGeneral.trim())
-   .pipe(finalize(()=>this.guardando.set(false))).subscribe({
-    next:()=>{this.toast.success('Comentario general registrado');this.cerrarComentario();this.comentarioGeneral='';this.cambioGuardado();},
-    error:e=>this.error.set(mapOpenApiError(e).message)
-   });
+  try{
+   const ids=await this.commentUploads.upload(ambito,files,this.commentUploadKeys,'MANUAL');
+   const payload=JSON.stringify([ambito,plantaId,texto,ids]);
+   if(payload!==this.commentSavePayload||!this.commentSaveKey){this.commentSaveKey=this.keys.create();this.commentSavePayload=payload;}
+   await firstValueFrom(this.api.registrarComentario(ambito,plantaId,texto,ids,this.commentSaveKey));
+   this.comentarioDialog?.nativeElement.close();this.limpiarComentario();
+   this.toast.success('Comentario general registrado');this.cambioGuardado();
+  }catch(e){this.avisoComentario(e instanceof Error&&!(e as {status?:number}).status?e.message:mapOpenApiError(e).message);}
+  finally{this.guardando.set(false);}
  }
  abrirComentario():void{if(!this.puedeModificar()||this.guardando())return;this.error.set(null);this.comentarioDialog?.nativeElement.showModal();}
- cerrarComentario():void{if(!this.guardando()&&this.comentarioDialog?.nativeElement.open)this.comentarioDialog.nativeElement.close();}
+ cerrarComentario():void{if(!this.guardando()&&this.comentarioDialog?.nativeElement.open){this.comentarioDialog.nativeElement.close();this.limpiarComentario();}}
  abrirNota():void{if(!this.puedeAnotar()||this.guardandoNota()||this.detalleTratamientos()?.estado!=='VIGENTE')return;
   this.error.set(null);this.notaDialog?.nativeElement.showModal();}
  cerrarNota():void{if(!this.guardandoNota()&&this.notaDialog?.nativeElement.open)this.notaDialog.nativeElement.close();}

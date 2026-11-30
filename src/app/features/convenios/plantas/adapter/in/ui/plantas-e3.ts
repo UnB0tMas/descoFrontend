@@ -219,29 +219,18 @@ export class PlantasE3Page implements OnInit,OnChanges {
  readonly plantasSinEvaluar=computed(()=>(this.page().resumen??[]).reduce((sum,r)=>sum+(r.sinEvaluar??0),0));
  readonly variedadesRegistradas=computed(()=>(this.page().resumen??[]).filter(r=>(r.cantidad??0)>0).length);
  readonly tratamientosTotales=computed(()=>(this.estadisticas()?.tratamientosPeriodo??0));
- readonly comentarios=signal<import('./clinical/e3-clinical.service').ComentarioE3[]>([]);
- readonly comentariosCargando=signal(false);
- comentarioNuevo='';
+ readonly comentariosDetalle=signal<DetalleE3|null>(null);
+ readonly comentariosAmbito=signal<AmbitoE3|null>(null);
  @ViewChild('comentariosDialog') private comentariosDialog?:ElementRef<HTMLDialogElement>;
  abrirComentarios(plantaId:number):void{
-  const a=this.context();if(!a)return;
+  const a=this.context();if(!a||this.saving())return;
   this.service.ver(a,plantaId).subscribe({next:d=>{
-   this.detail.set(d);this.comentariosDialog?.nativeElement.showModal();this.cargarComentarios(plantaId);
+   this.comentariosDetalle.set(d);this.comentariosAmbito.set(a);this.comentariosDialog?.nativeElement.showModal();
   },error:e=>this.error.set(mapOpenApiError(e).message)});
  }
- cerrarComentarios():void{if(!this.saving()&&this.comentariosDialog?.nativeElement.open)this.comentariosDialog.nativeElement.close();}
- cargarComentarios(plantaId:number):void{
-  const a=this.context();if(!a)return;this.comentariosCargando.set(true);
-  this.clinical.listarComentarios(a,plantaId).pipe(finalize(()=>this.comentariosCargando.set(false))).subscribe({
-   next:r=>this.comentarios.set([...(r.items??[])].sort((x,y)=>Date.parse(y.fechaHora)-Date.parse(x.fechaHora))),
-   error:e=>this.error.set(mapOpenApiError(e).message)});
- }
- guardarComentario():void{
-  const a=this.context(),d=this.detail();if(!a||!d||d.estado==='MUERTA'||d.estado==='ELIMINADA'||!this.comentarioNuevo.trim()||this.saving())return;
-  this.mutate(this.clinical.registrarComentario(a,d.plantaId,this.comentarioNuevo.trim()),()=>{
-   this.comentarioNuevo='';this.cargarComentarios(d.plantaId);this.toast.success('Comentario registrado');
-  });
- }
+ cerrarComentarios():void{if(!this.saving()&&this.comentariosDialog?.nativeElement.open){
+  this.comentariosDialog.nativeElement.close();this.comentariosDetalle.set(null);this.comentariosAmbito.set(null);
+ }}
  predioId=0;socioId=0;buscar='';estadoFiltro='';variedadFiltro=0;pagina=1;tamano=10;vista:ListViewMode='table';
  filas:FilaE3[]=[{variedadId:0,cantidad:0}];
  masivoTipo:TipoActuacionE3='PREVENTIVO';masivoObservacion='';masivoResultado='';

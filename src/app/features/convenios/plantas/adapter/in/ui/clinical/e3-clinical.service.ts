@@ -13,7 +13,8 @@ export interface TratamientoItemE3{tratamientoId:number;catalogoTratamientoId:nu
  resultado?:string;comentario?:string;fechaAplicacion:string;fechaRegistro:string;usuarioId:number;usuarioNombre?:string;modificadoPorUsuarioId?:number;modificadoPorNombre?:string;modificadoEn?:string}
 export interface EnfermedadDetalleE3 extends EnfermedadItemE3{plantaId:number;observacion?:string;motivoCierre?:string;
  usuarioCuracionId?:number;curadoPor?:string;usuarioEliminacionId?:number;eliminadoPor?:string;fechaEliminacion?:string;tratamientos:TratamientoItemE3[]}
-export interface ComentarioE3{comentarioId:number;comentario:string;usuarioId:number;usuarioNombre?:string;fechaHora:string;origen?:'MANUAL'|'IA';modoAnalisis?:IaMode}
+export interface ComentarioArchivoE3{archivoId:number;nombre:string;mimeType:string;tamanoBytes?:number}
+export interface ComentarioE3{comentarioId:number;comentario:string;usuarioId:number;usuarioNombre?:string;fechaHora:string;origen?:'MANUAL'|'IA';modoAnalisis?:IaMode;archivos?:ComentarioArchivoE3[]}
 export interface AnalisisE3{plantaId:number;estadoPlanta:string;totalEnfermedades:number;enfermedadesVigentes:number;
  enfermedadesRecuperadas:number;enfermedadesNoControladas:number;tratamientosAplicados:number;totalComentarios:number;ultimoTratamiento?:string}
 export interface ArchivoPlantaE3{
@@ -43,7 +44,9 @@ export class E3ClinicalService {
   return this.post<{tratamientoArchivoId:number}>(`${this.endpoint(id)}/enfermedades/${episodioId}/tratamientos/archivos`,a,{aplicacionId,archivoId});
  }
  listarComentarios(a:AmbitoE3,id:number){return this.get<ListadoE3<ComentarioE3>>(`${this.endpoint(id)}/comentarios`,a)}
- registrarComentario(a:AmbitoE3,id:number,comentario:string){return this.post(`${this.endpoint(id)}/comentarios`,a,{comentario})}
+ registrarComentario(a:AmbitoE3,id:number,comentario:string,archivoIds:number[]=[],key?:string){
+  return this.unwrap(this.http.post<Envelope<{comentarioId:number}>>(`${this.endpoint(id)}/comentarios`,{comentario,archivoIds},{params:this.params(a),headers:key?new HttpHeaders({'X-Idempotency-Key':key}):this.idempotent()}));
+ }
  listarEnfermedades(a:AmbitoE3,id:number){return this.get<ListadoE3<EnfermedadItemE3>>(`${this.endpoint(id)}/enfermedades`,a)}
  crearEnfermedad(a:AmbitoE3,id:number,diagnosticoId:number,observacion?:string){return this.post(`${this.endpoint(id)}/enfermedades`,a,{diagnosticoId,observacion})}
  detalleEnfermedad(a:AmbitoE3,id:number,episodioId:number){return this.get<EnfermedadDetalleE3>(`${this.endpoint(id)}/enfermedades/${episodioId}`,a)}

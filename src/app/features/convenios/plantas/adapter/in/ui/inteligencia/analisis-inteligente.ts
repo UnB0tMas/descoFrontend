@@ -9,6 +9,8 @@ import { AnalysisMediaComponent } from '../../../../../../../shared/media/analys
 import { ActionConfirmDialogComponent } from '../../../../../../../shared/feedback/action-confirm-dialog/action-confirm-dialog';
 import { validationMessage, validationCode, suggestedMode, errorMessage, displayFindings, emptyFindingText, percentText, canFinalize, canRegister, isolatedGeneralOrgan } from '../../../../domain/inteligencia-presentacion';
 import { ToastService } from '../../../../../../../shared/feedback/toast-center/toast.service';
+import { CommentAttachmentUploadService } from '../../../../../../../shared/files/comment-attachment-upload.service';
+import { AppAlertService } from '../../../../../../../shared/feedback/app-alert/app-alert.service';
 import { IdempotencyKeyService } from '../../../../../../../core/http/services/idempotency-key.service';
 import { InteligenciaUseCase } from '../../../../application/use-case/inteligencia.use-case';
 import { IA_GATEWAY } from '../../../../application/port/inteligencia.gateway';
@@ -35,6 +37,10 @@ export class AnalisisInteligenteComponent implements OnChanges, OnDestroy {
   private readonly gateway = this.useCase.gateway;
   private readonly toast = inject(ToastService);
   private readonly keys = inject(IdempotencyKeyService);
+  private readonly attachmentUploads = inject(CommentAttachmentUploadService);
+  private readonly alerts = inject(AppAlertService);
+  private evidenceFiles: File[] = [];
+  private readonly evidenceUploadKeys = new Map<File,string>();
   readonly confidenceText = percentText;
   readonly emptyFindingText = emptyFindingText;
   readonly displayFindings = displayFindings;
@@ -87,7 +93,7 @@ export class AnalisisInteligenteComponent implements OnChanges, OnDestroy {
     const f = this.frame(); return f && this.canChange() ? suggestedMode(f.validacion, this.mode()) : null;
   });
   readonly summary = computed(() => this.report()?.resumen ?? this.frame()?.resumen);
-  readonly canSave = computed(() => this.editable && canRegister(this.report()) && !!this.review().trim() && !this.busy());
+  readonly canSave = computed(() => this.editable && canRegister(this.report()) && !!this.review().trim() && this.evidenceUrls().length > 0 && !this.busy());
   private scope?: IaScope;
   private abort = new AbortController();
   private generation = 0;
@@ -364,6 +370,12 @@ export class AnalisisInteligenteComponent implements OnChanges, OnDestroy {
     try { await this.complete(g); }
     finally { this.closeLoading(g); this.endOperation(g); }
   }
+  private addEvidence(blob: Blob): void {
+    if (this.evidenceFiles.length >= 5 || !blob.size) return;
+    const file = new File([blob], `analisis-${this.evidenceFiles.length + 1}.jpg`, {type:'image/jpeg'});
+    this.evidenceFiles.push(file);
+    this.evidenceUrls.update(urls => [...urls, URL.createObjectURL(file)]);
+  }
   private async complete(g: number): Promise<void> {
     if (!this.scope || !this.current(g) || !canFinalize(this.frame())) return;
     const scope = this.scope, id = this.session(), signal = this.abort.signal;
@@ -376,16 +388,16 @@ export class AnalisisInteligenteComponent implements OnChanges, OnDestroy {
       this.report.set(r); this.review.set(this.useCase.draft(r)); this.message.set(''); this.saveError.set(''); this.selectedEvidence.set(0);
       if (this.source() === 'foto' && this.lastAcceptedBlob) {
         // Es exactamente el JPEG enviado a Python, incluso sin enfermedad detectada.
-        this.evidenceUrls.set([URL.createObjectURL(this.lastAcceptedBlob)]);
+        this.addEvidence(this.lastAcceptedBlob);
       } else {
         for (const ev of r.evidencias) {
           try {
             const blob = await this.gateway.evidence(scope, id, ev.fotograma, signal);
-            if (this.current(g)) this.evidenceUrls.update(urls => [...urls, URL.createObjectURL(blob)]);
+            if (this.current(g)) this.addEvidence(blob);
           } catch { if (!this.current(g)) return; }
         }
         if (this.current(g) && !this.evidenceUrls().length && this.lastAcceptedBlob) {
-          this.evidenceUrls.set([URL.createObjectURL(this.lastAcceptedBlob)]);
+          this.addEvidence(this.lastAcceptedBlob);
         }
       }
     } catch (error) { if (this.current(g)) this.message.set(this.error(error)); }
@@ -396,13 +408,19 @@ export class AnalisisInteligenteComponent implements OnChanges, OnDestroy {
     if (this.saveText !== text || !this.saveKey) { this.saveKey = this.keys.create(); this.saveText = text; }
     this.busy.set(true); this.saveError.set(''); this.operationLabel.set('Guardando evaluación');
     try {
-      await this.gateway.save(this.scope, report, text, this.saveKey);
+      const scope = this.scope;
+      const files = [...this.evidenceFiles];
+      if (!files.length) throw new Error('No hay una imagen del análisis para guardar.');
+      const ids = await this.attachmentUploads.upload(scope.ambito, files, this.evidenceUploadKeys, 'IA');
+      if (!this.current(g)) return;
+      this.operationLabel.set('Guardando evaluación');
+      await this.gateway.save(scope, report, text, this.saveKey, ids);
       if (this.current(g)) {
         const plantaId = this.scope.plantaId;
         this.toast.success('Evaluación guardada en Comentarios.');
         this.reset(); this.registered.emit(plantaId);
       }
-    } catch (error) { if (this.current(g)) this.saveError.set(this.error(error)); }
+    } catch (error) { if (this.current(g)) this.alerts.openOnce({tone:'warning',title:'No se pudo guardar la evaluación',message:error instanceof Error&&!(error as {status?:number}).status?error.message:this.error(error),confirmLabel:'Entendido'}); }
     finally { if (this.current(g)) { this.busy.set(false); this.operationLabel.set(''); } }
   }
   async cancel(): Promise<void> {
@@ -420,7 +438,7 @@ export class AnalisisInteligenteComponent implements OnChanges, OnDestroy {
       await this.closeCurrent();
       if (this.current(g)) { this.session.set(''); this.reset(); }
     } catch (error) {
-      if (this.current(g)) { if (this.report()) this.saveError.set(this.error(error)); else this.message.set(this.error(error)); }
+      if (this.current(g)) { if (this.report()) this.alerts.openOnce({tone:'warning',title:'No se pudo cancelar el análisis',message:this.error(error),confirmLabel:'Entendido'}); else this.message.set(this.error(error)); }
     } finally { this.closeLoading(g); if (this.current(g)) { this.busy.set(false); this.operationLabel.set(''); } }
   }
   private reset(): void {
@@ -429,6 +447,7 @@ export class AnalisisInteligenteComponent implements OnChanges, OnDestroy {
     const id = this.session(), scope = this.scope; this.generation++; this.abort.abort(); this.abort = new AbortController(); this.pause();
     if (id && scope) void this.gateway.close(scope,id).catch(() => console.debug('[IA] Sesión pendiente de caducidad'));
     for (const url of this.evidenceUrls()) URL.revokeObjectURL(url);
+    this.evidenceFiles = []; this.evidenceUploadKeys.clear();
     this.evidenceUrls.set([]); this.discardUnverifiedSession.set(false); this.session.set(''); this.frame.set(null); this.latestCompleted.set(false); this.report.set(null); this.review.set(''); this.message.set(''); this.busy.set(false); this.operationLabel.set(''); this.lastPhoto = undefined; this.lastAcceptedBlob = undefined; this.resetVideoStreak(); this.latency.set(0); this.saveKey=''; this.saveText=''; this.media?.clear();
   }
   ngOnDestroy(): void { this.destroyed = true; this.reset(); }

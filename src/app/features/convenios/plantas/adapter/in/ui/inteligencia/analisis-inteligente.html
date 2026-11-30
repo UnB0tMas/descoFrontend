@@ -140,7 +140,7 @@
           </section>
         </div>
         <p class="ia-count-note">Resultado preliminar. Revise antes de guardar.</p>
-        @if (saveError()) { <p class="ia-error" role="alert">{{ saveError() }}</p> }
+        @if (!evidenceUrls().length) { <p class="ia-error" role="status">No hay imágenes disponibles. Realice un nuevo análisis para guardar la evaluación.</p> }
       </div>
       <footer class="ia-dialog-footer">
         <app-button label="Cerrar" tone="secondary" [disabled]="busy()" (pressed)="closeResults()"/>

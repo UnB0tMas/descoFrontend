@@ -7,6 +7,6 @@ export interface IaGateway {
   close(scope: IaScope, id: string): Promise<void>;
   evidence(scope: IaScope, id: string, frame: number, signal: AbortSignal): Promise<Blob>;
   history(scope: IaScope): Promise<IaHistory[]>;
-  save(scope: IaScope, report: IaReport, review: string, key: string): Promise<void>;
+  save(scope: IaScope, report: IaReport, review: string, key: string, archivoIds?: number[]): Promise<void>;
 }
 export const IA_GATEWAY = new InjectionToken<IaGateway>('APAPPSS_IA_GATEWAY');

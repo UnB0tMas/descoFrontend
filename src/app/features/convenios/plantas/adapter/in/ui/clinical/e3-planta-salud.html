@@ -92,11 +92,8 @@
   }@else if(!cargando()){<p class="e3-clinical-empty">{{enfermedades().length?'Selecciona una enfermedad.':'Sin enfermedades registradas.'}}</p>}
  }
  @if(modo==='comentarios'){
-  <div class="e3-clinical-comments">@for(c of comentarios();track c.comentarioId){<app-record-card>
-   @if(c.origen==='IA'){<div class="e3-clinical-actions"><span class="admin-status">Con ayuda de IA</span>@if(c.modoAnalisis){<small>{{iaModeLabels[c.modoAnalisis]}}</small>}</div>}
-   <p>{{c.comentario}}</p>
-   <small>{{c.usuarioNombre||'Usuario registrado'}} · {{c.fechaHora|date:'dd/MM/yyyy HH:mm'}}</small></app-record-card>
-   }@empty{<div class="e3-clinical-empty">Sin comentarios.</div>}</div>
+  <div class="e3-clinical-comments">@for(c of comentarios();track c.comentarioId){<app-e3-comentario-card [comentario]="c"/>}
+   @empty{<div class="e3-clinical-empty">Sin comentarios.</div>}</div>
  }
  @if(modo==='enfermedades'){
   @if(episodioAbierto();as id){<app-e3-enfermedad-detalle [ambito]="ambito" [plantaId]="plantaId" [episodioId]="id" [catalogos]="catalogos"
@@ -153,13 +150,15 @@
   </dialog>
  }
  @if(modo==='comentarios'){
-  <dialog #comentarioDialog class="modal desco-modal e3-health-dialog" (cancel)="$event.preventDefault();cerrarComentario()">
+  <dialog #comentarioDialog class="modal desco-modal e3-health-dialog" (cancel)="$event.preventDefault()">
    <section class="modal-box admin-modal-box e3-health-box"><header class="admin-modal-header"><div class="admin-modal-title-group"><div><p>Comentarios generales</p><h2>Agregar comentario</h2></div></div>
     <button type="button" class="admin-icon-button" [disabled]="guardando()" aria-label="Cerrar" (click)="cerrarComentario()">✕</button></header>
-    <div class="desco-fixed-form-body e3-clinical-form"><label class="admin-field">Comentario de planta<textarea class="admin-textarea" [(ngModel)]="comentarioGeneral" maxlength="1500" rows="4"></textarea></label>
-     @if(error()){<p role="alert" class="admin-inline-error">{{error()}}</p>}</div>
+    <div class="desco-fixed-form-body e3-clinical-form"><label class="admin-field">Comentario de planta<textarea class="admin-textarea" [(ngModel)]="comentarioGeneral" maxlength="1500" rows="4" [disabled]="guardando()" placeholder="Escriba una observación de la planta"></textarea></label>
+     <app-e3-file-dropzone title="Imágenes o documentos (opcional)" [files]="adjuntosComentario" [maxFiles]="5" [maxSizeMb]="6" [multiple]="true"
+      [disabled]="guardando()" [uploading]="guardando()" (filesChange)="seleccionarAdjuntosComentario($event)" (invalid)="avisoComentario($event)"/>
+    </div>
     <footer class="gp-modal-footer desco-fixed-form-footer"><button type="button" class="admin-secondary-button" [disabled]="guardando()" (click)="cerrarComentario()">Cancelar</button>
-     <button type="button" class="admin-primary-button" [disabled]="guardando()||!comentarioGeneral.trim()" (click)="registrarComentarioGeneral()">Guardar comentario</button></footer>
+     <button type="button" class="admin-primary-button" [disabled]="guardando()||!comentarioGeneral.trim()" (click)="registrarComentarioGeneral()">{{guardando()?'Guardando…':'Guardar comentario'}}</button></footer>
    </section>
   </dialog>
  }
