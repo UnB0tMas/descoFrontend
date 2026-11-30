@@ -134,11 +134,12 @@ export class RenderAvailabilityService {
     if (!this.enabled) return of(undefined);
     return defer(() => {
       if (this.flight) {
-        if (showImmediately) this.blockingSignal.set(true);
+        if (showImmediately && !this.initialReady()) this.blockingSignal.set(true);
         return this.flight;
       }
       if (!force && this.hasFreshConfirmation()) return of(undefined);
-      if (showImmediately || !this.initialReady() || !force) this.blockingSignal.set(true);
+      // Tras el primer UP, solo un sondeo fallido puede activar el loading.
+      if (!this.initialReady()) this.blockingSignal.set(true);
       const check = this.visibility.pipe(
         switchMap(visible => visible ? timer(0, RETRY_MS).pipe(exhaustMap(() => this.probe())) : NEVER),
         tap(up => { if (!up) this.invalidateConfirmation(); }),
@@ -166,7 +167,8 @@ export class RenderAvailabilityService {
   /** No se reenvía la solicitud fallida: solo se recupera la disponibilidad. */
   recheckAfterFailure(): void {
     if (!this.enabled || this.preview()) return;
-    this.invalidateConfirmation();
+    // Un error funcional, de integración o de transporte no prueba por sí solo un DOWN.
+    // La primera comprobación es silenciosa; el sondeo decide si se bloquea la UI.
     if (this.visibleSignal()) this.startRecovery();
   }
 
@@ -179,7 +181,7 @@ export class RenderAvailabilityService {
 
   private startRecovery(): void {
     if (this.flight || this.preview()) return;
-    this.ensureReady(true, true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+    this.ensureReady(true).pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
 
   private updateVisibility(visible: boolean): void {
@@ -187,7 +189,6 @@ export class RenderAvailabilityService {
     if (this.visibility.value !== visible) this.visibility.next(visible);
     if (!visible || this.preview()) return;
     if (!this.hasFreshConfirmation()) {
-      this.blockingSignal.set(true);
       this.startRecovery();
     }
   }

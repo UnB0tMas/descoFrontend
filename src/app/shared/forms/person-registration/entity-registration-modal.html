@@ -1,4 +1,4 @@
-<dialog #dialog class="desco-modal entity-registration-dialog" (cancel)="$event.preventDefault(); cancelFromKeyboard()" aria-labelledby="entity-registration-title">
+<dialog #dialog class="desco-modal entity-registration-dialog" (cancel)="$event.preventDefault()" aria-labelledby="entity-registration-title">
   <section class="admin-modal-box entity-registration-box">
     <header class="admin-modal-header entity-registration-header">
       <div class="admin-modal-title-group">
@@ -24,19 +24,15 @@
             <fa-icon [icon]="busy() ? iconSearching : iconSearch" [class.fa-spin]="busy()" aria-hidden="true" />
           </button>
         </div>
-        @if (lookupForm.controls.numeroDocumento.invalid && lookupForm.controls.numeroDocumento.touched) {
-          <small class="entity-registration-error">Ingrese un documento válido.</small>
-        }
         @if (pendingDocument()) {
           <p class="entity-registration-message" role="status">
             Registro actual: {{ form.controls.tipoDocumento.value }} {{ form.controls.numeroDocumento.value }}. Busque para cambiarlo.
           </p>
         }
-        @if (warning()) { <p class="entity-registration-message" role="alert">{{ warning() }}</p> }
 
         @if (entityKind() === 'PERSONA') {
           <app-person-data-fields idPrefix="entity-reg-person" [form]="form"
-            [identityVisible]="false" [documentTypes]="documents()"
+            [identityVisible]="false" [inlineErrors]="false" (geographyLoadFailed)="geographyLoadFailed($event)" [documentTypes]="documents()"
             [birthDateVisible]="!hidden('birthDate')" [locationVisible]="!hidden('geography')"
             [hiddenFields]="config()?.hiddenFields ?? []" [disabled]="saving() || busy()"
             [locks]="locks()" [districtCode]="district()" [populationCenterId]="center()"
@@ -72,7 +68,7 @@
             <app-geography-cascade class="entity-registration-geography" [districtCode]="district()"
               [populationCenterId]="center()" [disabled]="busy() || saving()"
               [locationLocked]="companyLocks().geography" [populationCenterLocked]="companyLocks().populationCenter"
-              [populationCenterOnly]="companyLocks().geography" (selectionChange)="geography($event)" />
+              [populationCenterOnly]="companyLocks().geography" [inlineErrors]="false" (loadFailed)="geographyLoadFailed($event)" (selectionChange)="geography($event)" />
             @if (!hidden('reference')) {
               <label class="admin-field"><span>Dirección o referencia</span>
                 <input class="admin-input" formControlName="referencia" maxlength="300" [readOnly]="companyLocks().referencia || busy() || saving()" />
@@ -94,7 +90,7 @@
     </div>
     <footer class="admin-modal-actions entity-registration-footer">
       <button type="button" class="admin-secondary-button" [disabled]="saving()" (click)="close()">Cancelar</button>
-      <button type="submit" form="entity-registration-form" class="admin-primary-button" [disabled]="saving() || busy() || blocked()">
+      <button type="submit" form="entity-registration-form" class="admin-primary-button" [disabled]="saving() || busy() || blocked() || emailRejected()">
         {{ saving() ? 'Guardando...' : roleId() && !changed() ? 'Continuar' : found() && changed() && config()?.updateLabel ? config()?.updateLabel : config()?.saveLabel || 'Guardar' }}
       </button>
     </footer>

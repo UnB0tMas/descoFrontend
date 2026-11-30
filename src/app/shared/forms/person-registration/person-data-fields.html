@@ -76,7 +76,7 @@
   <app-geography-cascade class="person-data-fields__full"
     [districtCode]="districtCode" [populationCenterId]="populationCenterId"
     [disabled]="disabled" [locationLocked]="locks.geography"
-    [populationCenterLocked]="locks.populationCenter" [populationCenterOnly]="missingOnly && locks.geography" (selectionChange)="geographyChanged.emit($event)" />
+    [populationCenterLocked]="locks.populationCenter" [populationCenterOnly]="missingOnly && locks.geography" [inlineErrors]="inlineErrors" (loadFailed)="geographyLoadFailed.emit($event)" (selectionChange)="geographyChanged.emit($event)" />
   }
   @if (invalid('distritoCodigo') && showGeography()) { <small class="person-data-fields__full">Seleccione un distrito.</small> }
   @if (locationVisible && show('reference')) {

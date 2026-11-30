@@ -35,6 +35,8 @@ export class GeographyCascadeComponent implements OnInit, OnChanges {
   @Input() districtCode = '';
   @Input() populationCenterId: number | null = null;
   @Input() disabled = false;
+  @Input() inlineErrors = true;
+  @Output() readonly loadFailed = new EventEmitter<string>();
   @Input() locationLocked = false;
   @Input() populationCenterLocked = false;
   @Input() populationCenterOnly = false;
@@ -173,9 +175,7 @@ export class GeographyCascadeComponent implements OnInit, OnChanges {
         },
         error: () => {
           this.provinces.set([]);
-          this.errorMessage.set(
-            'No se pudieron cargar las provincias.',
-          );
+          this.reportError('No se pudieron cargar las provincias.');
         },
       });
   }
@@ -195,9 +195,7 @@ export class GeographyCascadeComponent implements OnInit, OnChanges {
         },
         error: () => {
           this.districts.set([]);
-          this.errorMessage.set(
-            'No se pudieron cargar los distritos.',
-          );
+          this.reportError('No se pudieron cargar los distritos.');
         },
       });
   }
@@ -218,9 +216,7 @@ export class GeographyCascadeComponent implements OnInit, OnChanges {
         },
         error: () => {
           this.populationCenters.set([]);
-          this.errorMessage.set(
-            'No se pudieron cargar los centros poblados.',
-          );
+          this.reportError('No se pudieron cargar los centros poblados.');
         },
       });
   }
@@ -274,9 +270,7 @@ export class GeographyCascadeComponent implements OnInit, OnChanges {
             }
 
             this.departments.set([]);
-            this.errorMessage.set(
-              'No se pudo cargar la ubicación.',
-            );
+            this.reportError('No se pudo cargar la ubicación.');
           },
         });
 
@@ -322,11 +316,14 @@ export class GeographyCascadeComponent implements OnInit, OnChanges {
             return;
           }
 
-          this.errorMessage.set(
-            'No se pudo cargar la ubicación seleccionada.',
-          );
+          this.reportError('No se pudo cargar la ubicación seleccionada.');
         },
       });
+  }
+
+  private reportError(message: string): void {
+    this.errorMessage.set(message);
+    if (!this.inlineErrors) this.loadFailed.emit(message);
   }
 
   private emitSelection(): void {

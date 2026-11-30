@@ -37,11 +37,22 @@ export class DialogHierarchyService {
       const top = this.order[this.order.length - 1];
       for (const dialog of this.order) dialog.classList.toggle(LOWER_CLASS, dialog !== top);
     };
+    // Los diálogos se cierran únicamente mediante acciones explícitas (botones o flujo exitoso).
+    // cancel no burbujea; captura impide que un manejador histórico cierre con Escape.
+    const preventImplicitClose = (event: Event): void => {
+      const target = event.target;
+      if (target instanceof HTMLDialogElement && target.matches(':modal')) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    };
+    this.document.addEventListener('cancel', preventImplicitClose, true);
     this.observer = new MutationObserver(records => sync(records));
     this.observer.observe(root, { subtree: true, childList: true, attributes: true,
       attributeFilter: ['open'], attributeOldValue: true });
     sync();
     this.destroyRef.onDestroy(() => {
+      this.document.removeEventListener('cancel', preventImplicitClose, true);
       this.observer?.disconnect();
       this.observer = null;
       for (const dialog of this.order) dialog.classList.remove(LOWER_CLASS);

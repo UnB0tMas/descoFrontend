@@ -1481,10 +1481,10 @@ input[type='checkbox'].desco-checkbox:disabled { opacity: .55; cursor: not-allow
   input[type='checkbox'].desco-checkbox::after { display: none; }
 }
 
-/* Jerarquía de diálogos nativos: solo el último queda nítido. */
+/* Jerarquía visual: showModal() ya bloquea los niveles inferiores.
+   No usar pointer-events: none: se hereda en las alertas anidadas. */
 dialog:modal.desco-modal-underlay {
   filter: blur(3px) brightness(.72);
-  pointer-events: none;
 }
 dialog.app-alert-overlay::backdrop {
   background: var(--desco-overlay, rgb(0 0 0 / .55));

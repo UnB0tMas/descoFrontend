@@ -23,6 +23,7 @@ export class PersonDataFieldsComponent {
   @Input() birthDateVisible = true;
   @Input() hiddenFields: readonly string[] = [];
   @Input() disabled = false;
+  @Input() inlineErrors = true;
   @Input() locks: PersonIdentityLocks = emptyPersonIdentityLocks();
   @Input() districtCode = '';
   @Input() populationCenterId: number | null = null;
@@ -35,6 +36,7 @@ export class PersonDataFieldsComponent {
   @Output() readonly nameChanged = new EventEmitter<'nombres' | 'apellidoPaterno' | 'apellidoMaterno'>();
   @Output() readonly phoneChanged = new EventEmitter<void>();
   @Output() readonly geographyChanged = new EventEmitter<GeographySelection>();
+  @Output() readonly geographyLoadFailed = new EventEmitter<string>();
   show(field: keyof PersonIdentityLocks): boolean {
     return !this.hiddenFields.includes(field) && (!this.missingOnly || !this.locks[field]);
   }
@@ -53,6 +55,6 @@ export class PersonDataFieldsComponent {
   }
   invalid(name: string): boolean {
     const control = this.form.get(name);
-    return !!control && control.invalid && (control.dirty || control.touched);
+    return this.inlineErrors && !!control && control.invalid && (control.dirty || control.touched);
   }
 }

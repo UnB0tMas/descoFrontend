@@ -1,7 +1,7 @@
 <dialog #dialog class="app-alert-overlay fixed inset-0 items-center justify-center p-4" role="alertdialog" aria-modal="true"
   [attr.aria-describedby]="alertService.current() ? 'alert-message-' + alertService.current()?.id : null"
   [attr.aria-labelledby]="alertService.current() ? 'alert-title-' + alertService.current()?.id : null"
-  (cancel)="onCancel($event)" (click)="onBackdropClick($event)">
+  (cancel)="onCancel($event)">
   @if (alertService.current(); as alert) {
     <section
       class="app-alert-panel w-full max-w-md overflow-hidden rounded-3xl border shadow-2xl shadow-slate-950/20"

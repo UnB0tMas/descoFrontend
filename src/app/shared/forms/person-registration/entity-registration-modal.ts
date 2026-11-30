@@ -14,7 +14,8 @@ import {
 import { IdentityResolution, IdentityResolverService, IdentityTarget } from '../../identity/identity-resolver.service';
 import { emptyPersonIdentityLocks, PersonIdentityLocks, personIdentityLocks } from '../../identity/person-identity-locks';
 import { mapOpenApiError } from '../../../infrastructure/openapi/openapi-http-error.mapper';
-import { emailValidationAlert } from '../../../core/http/email-validation-alert';
+import { emailValidationAlert, emailValidationCode } from '../../../core/http/email-validation-alert';
+import { AppAlertService } from '../../feedback/app-alert/app-alert.service';
 
 export type EntityKind = 'PERSONA' | 'EMPRESA';
 export interface EntityDraft {
@@ -87,6 +88,7 @@ export class EntityRegistrationModalComponent {
   @ViewChild('dialog', { static: true }) private dialog!: ElementRef<HTMLDialogElement>;
   private readonly fb = inject(FormBuilder);
   private readonly identities = inject(IdentityResolverService);
+  private readonly alerts = inject(AppAlertService);
   private sequence = 0;
   private resolvePromise: ((value: EntityModalResult | null) => void) | null = null;
   private baseline: EntityDraft | null = null;
@@ -96,7 +98,8 @@ export class EntityRegistrationModalComponent {
   readonly busy = signal(false);
   readonly saving = signal(false);
   readonly blocked = signal(false);
-  readonly warning = signal<string | null>(null);
+  private readonly rejectedEmails = signal<ReadonlySet<string>>(new Set<string>());
+  private readonly currentEmail = signal('');
   readonly manualPrompt = signal(false);
   readonly roleId = signal<number | null>(null);
   readonly identityId = signal<number | null>(null);
@@ -134,13 +137,33 @@ export class EntityRegistrationModalComponent {
     referencia: ['', Validators.maxLength(300)],
   });
 
+  constructor() {
+    this.form.controls.correo.valueChanges.subscribe(value => this.currentEmail.set(this.normalizeEmail(value)));
+  }
+
+  private normalizeEmail(value: string): string { return value.trim().toLowerCase(); }
+
+  emailRejected(): boolean {
+    // Track reactive changes for OnPush; raw value covers prefill with emitEvent:false.
+    this.currentEmail();
+    return this.rejectedEmails().has(this.normalizeEmail(this.form.controls.correo.value));
+  }
+
+  private showIssue(message: string, title = 'Revise los datos'): void {
+    if (!this.config() || !this.dialog.nativeElement.open) return;
+    this.alerts.openOnce({ tone: 'warning', title, message, confirmLabel: 'Entendido' });
+  }
+
+  geographyLoadFailed(message: string): void { this.showIssue(message, 'Ubicación no disponible'); }
+
   open(options: EntityModalOptions): Promise<EntityModalResult | null> {
     if (this.resolvePromise || this.dialog.nativeElement.open) {
       throw new Error('Ya hay un formulario de identidad abierto.');
     }
     ++this.sequence;
+    this.rejectedEmails.set(new Set<string>());
     this.config.set({ ...options, documents: options.documents.length ? options.documents : DEFAULT_DOCUMENTS });
-    this.busy.set(false); this.saving.set(false); this.blocked.set(false); this.warning.set(null);
+    this.busy.set(false); this.saving.set(false); this.blocked.set(false);
     this.manualPrompt.set(false);
     this.roleId.set(options.roleId ?? null); this.identityId.set(null); this.resolution.set(null);
     this.found.set(!!options.initial); this.documentLocked.set(!!options.initial);
@@ -279,7 +302,7 @@ export class EntityRegistrationModalComponent {
   }
   private invalidateLookup(): void {
     ++this.sequence;
-    this.busy.set(false); this.blocked.set(false); this.warning.set(null); this.roleId.set(null);
+    this.busy.set(false); this.blocked.set(false);  this.roleId.set(null);
     this.manualPrompt.set(false);
     this.identityId.set(null); this.resolution.set(null); this.found.set(false);
     this.documentLocked.set(false);
@@ -332,7 +355,7 @@ export class EntityRegistrationModalComponent {
     if (result.found && this.config()?.identityIsRole) {
       if (!result.entityId) {
         this.blocked.set(true);
-        this.warning.set('No se pudo recuperar la persona. Intente nuevamente.');
+        this.showIssue('No se pudo recuperar la persona. Intente nuevamente.');
         return;
       }
       this.roleId.set(result.entityId);
@@ -342,7 +365,7 @@ export class EntityRegistrationModalComponent {
       if (result.manualEntryAllowed) this.promptManualEntry();
       else {
         this.blocked.set(true);
-        this.warning.set(result.message || 'La validación está en proceso. Intente nuevamente.');
+        this.showIssue(result.message || 'La validación está en proceso. Intente nuevamente.');
       }
       return;
     }
@@ -355,11 +378,11 @@ export class EntityRegistrationModalComponent {
       referencia: result.locationReference ?? result.suggestedFiscalAddress ?? '',
     };
     this.fill(values, true);
-    this.warning.set(null);
+
     this.documentLocked.set(true);
   }
   private promptManualEntry(): void {
-    this.warning.set(null);
+
     this.manualPrompt.set(true);
   }
 
@@ -374,16 +397,10 @@ export class EntityRegistrationModalComponent {
   cancelManualEntry(): void {
     this.manualPrompt.set(false);
     this.blocked.set(true);
-    this.warning.set('Busque otro documento o vuelva a consultar.');
-  }
-
-  cancelFromKeyboard(): void {
-    if (this.manualPrompt()) this.cancelManualEntry();
-    else this.close();
   }
 
   search(): void {
-    if (!this.canSearch()) { this.warning.set('Ingrese un documento válido.'); return; }
+    if (!this.canSearch()) { this.showIssue('Ingrese un documento válido.'); return; }
     const config = this.config();
     if (!config) return;
     const type = this.lookupForm.controls.tipoDocumento.value;
@@ -394,7 +411,7 @@ export class EntityRegistrationModalComponent {
     }
     this.applyLookupDocument();
     const token = ++this.sequence;
-    this.busy.set(true); this.warning.set(null);
+    this.busy.set(true);
     if (config.lookupLocal) {
       config.lookupLocal(type, document).subscribe({
         next: local => {
@@ -408,7 +425,7 @@ export class EntityRegistrationModalComponent {
           }
           this.queryIdentity(type, document, token);
         },
-        error: e => { if (token === this.sequence) { this.busy.set(false); this.blocked.set(true); this.warning.set(mapOpenApiError(e).message); } },
+        error: e => { if (token === this.sequence) { this.busy.set(false); this.blocked.set(true); this.showIssue(mapOpenApiError(e).message); } },
       });
     } else this.queryIdentity(type, document, token);
   }
@@ -427,7 +444,7 @@ export class EntityRegistrationModalComponent {
           if (result.found && result.isPartner && this.config()?.lookupRegistered) {
             if (!result.entityId) {
               this.busy.set(false); this.blocked.set(true);
-              this.warning.set('El socio ya existe, pero no se pudo obtener su ficha.');
+              this.showIssue('El socio ya existe, pero no se pudo obtener su ficha.');
               return;
             }
             this.config()!.lookupRegistered!(result).pipe(finalize(() => {
@@ -443,7 +460,7 @@ export class EntityRegistrationModalComponent {
               error: e => {
                 if (token === this.sequence) {
                   this.blocked.set(true);
-                  this.warning.set('No se pudo recuperar el registro existente: ' + mapOpenApiError(e).message);
+                  this.showIssue('No se pudo recuperar el registro existente: ' + mapOpenApiError(e).message);
                 }
               },
             });
@@ -453,7 +470,7 @@ export class EntityRegistrationModalComponent {
           this.busy.set(false);
         },
         error: () => {
-          if (token === this.sequence) { this.busy.set(false); this.blocked.set(true); this.warning.set('No se pudo completar la búsqueda. Intente nuevamente.'); }
+          if (token === this.sequence) { this.busy.set(false); this.blocked.set(true); this.showIssue('No se pudo completar la búsqueda. Intente nuevamente.'); }
         },
       });
   }
@@ -461,7 +478,7 @@ export class EntityRegistrationModalComponent {
     const current = this.form.getRawValue();
     if ((type && type !== current.tipoDocumento) || (number && this.cleanDoc(number, current.tipoDocumento) !== current.numeroDocumento)) {
       this.blocked.set(true);
-      this.warning.set('No se pudo verificar el documento. Intente nuevamente.');
+      this.showIssue('No se pudo verificar el documento. Intente nuevamente.');
       return false;
     }
     return true;
@@ -498,22 +515,29 @@ export class EntityRegistrationModalComponent {
   }
   save(): void {
     const config = this.config();
-    if (!config || this.busy() || this.saving() || this.manualPrompt()) return;
-    if (this.blocked()) { this.warning.set('Primero debe recuperarse el registro existente.'); return; }
+    if (!config || this.busy() || this.saving() || this.manualPrompt() || this.emailRejected()) return;
+    if (this.blocked()) { this.showIssue('Primero debe recuperarse el registro existente.'); return; }
+    if (this.pendingDocument()) { this.showIssue('Busque el documento antes de guardar.'); return; }
     if (this.roleId() && !this.changed()) {
       this.finish({id:this.roleId()!,unchanged:true,data:this.form.getRawValue()}); return;
     }
     this.form.markAllAsTouched(); this.extraForm.markAllAsTouched();
     if (this.form.invalid || this.extraForm.invalid) {
-      this.warning.set('Revise los campos obligatorios.'); return;
+      if (this.form.controls.correo.invalid) {
+        const alert = emailValidationAlert('CORREO_NO_VALIDO');
+        if (alert) this.alerts.openOnce(alert);
+
+        return;
+      }
+      this.showIssue('Revise los campos obligatorios.'); return;
     }
     const raw = this.form.getRawValue();
     if (this.entityKind() === 'PERSONA' && !this.found() && (!raw.nombres.trim() || !raw.apellidoPaterno.trim())
       || this.entityKind() === 'EMPRESA' && !this.found() && !raw.razonSocial.trim()) {
-      this.warning.set('Complete los datos de identidad.'); return;
+      this.showIssue('Complete los datos de identidad.'); return;
     }
     if (!raw.distritoCodigo && (raw.centroPobladoId > 0 || (!this.found() && !!raw.referencia.trim()))) {
-      this.warning.set('Seleccione un distrito para registrar la ubicación.'); return;
+      this.showIssue('Seleccione un distrito para registrar la ubicación.'); return;
     }
     if (this.roleId() && !config.allowOverwrite && this.baseline) {
       const changes = Object.keys(raw).filter(k => raw[k as keyof EntityDraft] !== this.baseline![k as keyof EntityDraft]);
@@ -529,7 +553,7 @@ export class EntityRegistrationModalComponent {
         return kind === 'PERSONA' ? !!(personKey && this.locks()[personKey])
           : !!company[key as keyof typeof company];
       })) {
-        this.warning.set('Los datos ya registrados no pueden reemplazarse desde aquí.'); return;
+        this.showIssue('Los datos ya registrados no pueden reemplazarse desde aquí.'); return;
       }
     }
     const data: EntityDraft = {
@@ -543,26 +567,31 @@ export class EntityRegistrationModalComponent {
       this.finish({id:this.roleId() ?? 0, unchanged:!this.changed(), data});
       return;
     }
-    if (!config.save) { this.warning.set('No hay una operación de registro disponible.'); return; }
-    this.saving.set(true); this.warning.set(null);
+    if (!config.save) { this.showIssue('No hay una operación de registro disponible.'); return; }
+    this.saving.set(true);
     try {
       config.save(data, {
         roleId:this.roleId(),identityId:this.identityId(),resolution:this.resolution(),
         existing:this.found(),extras:this.extraForm.getRawValue(),
       }).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: id => {
-        if (!Number.isSafeInteger(id) || id <= 0) { this.warning.set('No se confirmó el registro.'); return; }
+        if (!Number.isSafeInteger(id) || id <= 0) { this.showIssue('No se confirmó el registro.'); return; }
         this.finish({id,unchanged:false,data});
       },
       error: error => {
         const mapped = mapOpenApiError(error);
-        // El interceptor ya muestra el aviso modal. El formulario permanece abierto.
-        if (!emailValidationAlert(mapped.code)) this.warning.set(mapped.message);
+        const code = emailValidationCode(mapped.code, mapped.message);
+        if (code === 'CORREO_NO_NOTIFICABLE' || code === 'CORREO_NO_VALIDO' || code === 'CORREO_REQUERIDO') {
+          this.rejectedEmails.update(previous => new Set([...previous, this.normalizeEmail(data.correo)]));
+        }
+        const alert = emailValidationAlert(code, mapped.message);
+        if (alert) this.alerts.openOnce(alert);
+        else this.showIssue(mapped.message, 'No se pudo guardar');
       },
       });
     } catch (error) {
       this.saving.set(false);
-      this.warning.set(error instanceof Error ? error.message : 'No se pudo guardar el registro.');
+      this.showIssue(mapOpenApiError(error).message, 'No se pudo guardar');
     }
   }
   close(): void {

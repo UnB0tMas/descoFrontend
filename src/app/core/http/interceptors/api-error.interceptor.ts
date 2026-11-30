@@ -2,7 +2,7 @@ import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { catchError, throwError } from 'rxjs';
 import { inject } from '@angular/core';
 import { AppAlertService } from '../../../shared/feedback/app-alert/app-alert.service';
-import { emailValidationAlert } from '../email-validation-alert';
+import { emailValidationAlert, emailValidationCode } from '../email-validation-alert';
 
 import { safeApiMessage } from '../safe-api-message';
 import { ApiError } from '../models/api-error.model';
@@ -29,9 +29,9 @@ export const apiErrorInterceptor: HttpInterceptorFn = (request, next) => {
       const candidate =
         typeof payload?.mensaje === 'string' ? payload.mensaje : null;
 
-      const code = typeof payload?.codigo === 'string'
+      const code = emailValidationCode(typeof payload?.codigo === 'string'
         ? payload.codigo
-        : error.status === 0 ? 'SERVICIO_NO_DISPONIBLE' : 'ERROR_HTTP';
+        : error.status === 0 ? 'SERVICIO_NO_DISPONIBLE' : 'ERROR_HTTP', candidate);
       const normalized: ApiError = {
         status: error.status,
         code,
@@ -48,7 +48,7 @@ export const apiErrorInterceptor: HttpInterceptorFn = (request, next) => {
       };
 
       const alert = emailValidationAlert(code);
-      if (alert) void alerts.open(alert);
+      if (alert) alerts.openOnce(alert);
       return throwError(() => normalized);
     }),
   );

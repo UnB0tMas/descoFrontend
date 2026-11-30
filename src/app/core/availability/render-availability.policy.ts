@@ -21,10 +21,13 @@ export function isAvailabilityFailure(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
   const record = error as Record<string, unknown>;
   const payload = record['error'];
-  const code = record['code'] ?? (typeof payload === 'object' && payload !== null
-    ? (payload as Record<string, unknown>)['codigo'] : undefined);
+  const envelope = typeof payload === 'object' && payload !== null
+    ? payload as Record<string, unknown> : {};
+  const code = record['code'] ?? envelope['codigo'] ?? envelope['code'];
+  const message = record['message'] ?? envelope['mensaje'] ?? envelope['message'];
   // Un 503 del validador externo no significa que Spring Boot esté caído.
-  if (code === 'CORREO_VERIFICACION_NO_DISPONIBLE') return false;
+  if (typeof code === 'string' && code.trim().toUpperCase() === 'CORREO_VERIFICACION_NO_DISPONIBLE') return false;
+  if (typeof message === 'string' && /^(no se pudo confirmar la entregabilidad del correo|no se pudo verificar el correo)/i.test(message.trim())) return false;
   const status = record['status'];
   return status === 0 || status === 502 || status === 503 || status === 504;
 }

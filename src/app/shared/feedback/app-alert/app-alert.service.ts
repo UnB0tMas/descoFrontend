@@ -39,6 +39,16 @@ export class AppAlertService {
     });
   }
 
+  /** Evita duplicar la alerta cuando el interceptor y el formulario reciben el mismo error. */
+  openOnce(config: AppAlertConfig): void {
+    const same = (request: AppAlertRequest): boolean =>
+      request.config.title === config.title && request.config.message === config.message &&
+      request.config.tone === (config.tone ?? 'info');
+    const current = this.currentSignal();
+    if ((current && same(current)) || this.queue.some(item => same(item.request))) return;
+    void this.open(config);
+  }
+
   info(title: string, message: string): Promise<AppAlertResult> {
     return this.open({ tone: 'info', title, message });
   }

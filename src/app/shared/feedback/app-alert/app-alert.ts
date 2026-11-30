@@ -47,13 +47,6 @@ export class AppAlertComponent implements OnDestroy {
   onCancel(event: Event): void {
     event.preventDefault();
     event.stopPropagation();
-    if (this.alertService.current()?.config.dismissible) this.cancel();
-  }
-
-  onBackdropClick(event: MouseEvent): void {
-    if (event.target === this.dialogRef()?.nativeElement && this.alertService.current()?.config.dismissible) {
-      this.cancel();
-    }
   }
 
   cancel(): void {

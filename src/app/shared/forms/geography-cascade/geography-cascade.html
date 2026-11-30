@@ -67,8 +67,8 @@
       Cargando ubicación...
     </div>
   } @else if (errorMessage()) {
-    <div class="geography-status geography-status--error" role="alert">
-      <span>{{ errorMessage() }}</span>
+    <div class="geography-status geography-status--error" [attr.role]="inlineErrors ? 'alert' : null">
+      @if (inlineErrors) { <span>{{ errorMessage() }}</span> }
       <button
         type="button"
         class="geography-retry"

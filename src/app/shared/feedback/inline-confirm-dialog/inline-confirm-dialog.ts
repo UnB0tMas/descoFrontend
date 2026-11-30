@@ -36,7 +36,6 @@ export class InlineConfirmDialogComponent implements OnDestroy {
   onCancel(event: Event): void {
     event.preventDefault();
     event.stopPropagation();
-    this.cancel();
   }
 
   cancel(): void {
