@@ -45,7 +45,10 @@ export class MiCuentaHttpAdapter implements MiCuentaGateway {
         false,
         { transferCache: false },
       )
-      .pipe(map((response) => this.mapper.voidResponse(response)));
+      .pipe(map((response) => {
+        this.mapper.voidResponse(response);
+        return response.codigo === 'CORREO_ACTUALIZADO_SIN_OTP';
+      }));
   }
 
   confirmEmailChange(input: ConfirmacionCambioCorreo) {

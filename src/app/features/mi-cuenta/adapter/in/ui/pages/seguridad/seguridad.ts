@@ -90,6 +90,7 @@ export class SeguridadPage {
 
   readonly emailForm = this.fb.nonNullable.group({
     nuevoCorreo: ['', [Validators.required, Validators.email, Validators.maxLength(320)]],
+    passwordActual: ['', [Validators.maxLength(128)]],
     codigo: ['', [Validators.pattern(/^\d{6,8}$/)]],
   });
 
@@ -144,6 +145,7 @@ export class SeguridadPage {
 
     if (
       this.emailForm.controls.nuevoCorreo.invalid ||
+      this.emailForm.controls.passwordActual.invalid ||
       this.emailLoading()
     ) {
       return;
@@ -155,10 +157,19 @@ export class SeguridadPage {
     this.requestEmailUseCase
       .execute({
         nuevoCorreo: this.emailForm.controls.nuevoCorreo.value.trim(),
+        passwordActual: this.emailForm.controls.passwordActual.value || undefined,
       })
       .pipe(finalize(() => this.emailLoading.set(false)))
       .subscribe({
-        next: () => {
+        next: (completedWithoutOtp) => {
+          this.emailForm.controls.passwordActual.reset();
+          if (completedWithoutOtp) {
+            this.emailCodeSent.set(false);
+            this.emailForm.reset();
+            this.toast.success('Correo actualizado', 'Cambio completado sin envío de código.');
+            this.currentContextUseCase.execute().subscribe({ error: () => undefined });
+            return;
+          }
           this.emailCodeSent.set(true);
           this.toast.info(
             'Código enviado',

@@ -12,7 +12,7 @@ import { SesionCuenta } from '../../../domain/sesion.model';
 export interface MiCuentaGateway {
   changePassword(input: CambioPasswordCuenta): Observable<void>;
 
-  requestEmailChange(input: SolicitudCambioCorreo): Observable<void>;
+  requestEmailChange(input: SolicitudCambioCorreo): Observable<boolean>;
 
   confirmEmailChange(input: ConfirmacionCambioCorreo): Observable<void>;
 

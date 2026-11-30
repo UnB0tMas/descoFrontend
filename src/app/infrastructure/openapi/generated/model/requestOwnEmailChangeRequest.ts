@@ -11,5 +11,5 @@
 
 export interface RequestOwnEmailChangeRequest { 
     nuevoCorreo: string;
+    passwordActual?: string;
 }
-

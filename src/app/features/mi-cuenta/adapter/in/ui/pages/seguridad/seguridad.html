@@ -139,6 +139,15 @@
           />
         </div>
 
+        <div>
+          <label for="passwordActualCorreo">Contraseña actual (si el correo está deshabilitado)</label>
+          <div class="input-wrap">
+            <fa-icon [icon]="lockIcon" />
+            <input id="passwordActualCorreo" type="password" formControlName="passwordActual"
+              autocomplete="current-password" maxlength="128" />
+          </div>
+        </div>
+
         <button
           type="button"
           class="secondary-action"
@@ -150,7 +159,7 @@
             Enviando...
           } @else {
             <fa-icon [icon]="sendIcon" />
-            Enviar código
+            Continuar
           }
         </button>
 

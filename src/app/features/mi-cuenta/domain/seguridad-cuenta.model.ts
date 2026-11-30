@@ -6,6 +6,7 @@ export interface CambioPasswordCuenta {
 
 export interface SolicitudCambioCorreo {
   nuevoCorreo: string;
+  passwordActual?: string;
 }
 
 export interface ConfirmacionCambioCorreo {
