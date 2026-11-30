@@ -1,0 +1,25 @@
+<article class="comment-card">
+ <div class="comment-cover" [class.comment-cover--ia]="comentario.origen==='IA'">
+  @if(cover;as file){
+   <button type="button" class="comment-image" [disabled]="opening()" (click)="open(file)" [attr.aria-label]="'Ver '+file.nombre">
+    @if(thumbnail();as url){<img [src]="url" [alt]="file.nombre" loading="lazy"/>}
+    @else{<fa-icon [icon]="imageIcon"/>}
+   </button>
+  }@else{
+   <div class="comment-placeholder" aria-hidden="true"><fa-icon [icon]="comentario.origen==='IA'?plantIcon:commentIcon"/></div>
+  }
+ </div>
+ <div class="comment-content">
+  <header class="comment-heading">
+   <div><span class="comment-origin" [class.comment-origin--ia]="comentario.origen==='IA'">{{comentario.origen==='IA'?'Análisis inteligente':'Comentario manual'}}</span>
+    @if(comentario.modoAnalisis;as mode){<span class="comment-mode">{{modes[mode]}}</span>}</div>
+   <time [attr.datetime]="comentario.fechaHora">{{comentario.fechaHora|date:'dd/MM/yyyy HH:mm'}}</time>
+  </header>
+  <p class="comment-text">{{comentario.comentario}}</p>
+  @if(files.length){<div class="comment-files" aria-label="Archivos adjuntos">
+   @for(file of files;track file.archivoId){<button type="button" class="comment-file" [disabled]="opening()" (click)="open(file)" [title]="file.nombre"><fa-icon [icon]="isImage(file)?imageIcon:fileIcon"/><span>{{file.nombre}}</span></button>}
+  </div>}
+  <footer class="comment-footer"><span>{{comentario.usuarioNombre||'Usuario registrado'}}</span><span>{{files.length}} {{files.length===1?'adjunto':'adjuntos'}}</span></footer>
+ </div>
+</article>
+@if(viewing();as v){<app-protected-file-viewer [blob]="v.blob" [name]="v.file.nombre" [mime]="v.file.mimeType" (close)="viewing.set(null)"/>}

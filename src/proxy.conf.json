@@ -11,5 +11,13 @@
     "pathRewrite": {
       "^/ia": ""
     }
+  },
+  "/ia-remota/**": {
+    "target": "https://unbotmas-desco-ia.hf.space",
+    "secure": true,
+    "changeOrigin": true,
+    "pathRewrite": {
+      "^/ia-remota": ""
+    }
   }
 }

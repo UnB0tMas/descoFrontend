@@ -6,7 +6,7 @@ import { environment } from '../../../../../../../environments/environment';
 import type { IaGateway } from '../../../application/port/inteligencia.gateway';
 import type { IaScope, IaMode, IaFrame, IaReport, IaHistory } from '../../../domain/inteligencia.model';
 interface Envelope<T> { exitoso: boolean; datos: T; }
-interface Ticket { token: string; expiraEn: number; }
+interface Ticket { token: string; expiraEn: number; modoConexion: 'local' | 'external'; }
 export class IaHttpError extends Error {
   constructor(readonly status: number, readonly code?: string, readonly action?: string) { super('IA request failed'); }
 }
@@ -25,16 +25,23 @@ export class InteligenciaHttpAdapter implements IaGateway {
     return p;
   }
   private unwrap<T>(r: Envelope<T>): T { if (!r.exitoso) throw new Error('Operation failed'); return r.datos; }
-  private async authorization(s: IaScope): Promise<string> {
+  private async authorization(s: IaScope): Promise<Ticket> {
     const key = this.base(s) + '?' + this.params(s).toString();
     if (!this.ticket || this.ticketScope !== key || this.ticket.expiraEn * 1000 < Date.now() + 30000) {
       const result = await firstValueFrom(this.http.post<Envelope<Ticket>>(`${this.base(s)}/acceso`, {}, { params: this.params(s), transferCache: false }).pipe(timeout(15000)));
       this.ticket = this.unwrap(result); this.ticketScope = key;
     }
-    return this.ticket.token;
+    return this.ticket;
+  }
+  private iaBase(ticket: Ticket): string {
+    if (ticket.modoConexion === 'external') return environment.production ? environment.iaBaseUrl : '/ia-remota';
+    if (ticket.modoConexion === 'local' && !environment.production) return environment.iaBaseUrl;
+    throw new IaHttpError(503, 'IA_NO_DISPONIBLE');
   }
   private async request(s: IaScope, path: string, method: string, signal: AbortSignal, body?: Blob | string, retry = true): Promise<Response> {
-    const token = await this.authorization(s);
+    const ticket = await this.authorization(s);
+    const token = ticket.token;
+    const base = this.iaBase(ticket);
     if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
     const started = performance.now();
     console.info('[IA] Inicio', method, path.split('?')[0]);
@@ -43,7 +50,7 @@ export class InteligenciaHttpAdapter implements IaGateway {
     const abort = () => local.abort(); signal.addEventListener('abort', abort, { once: true });
     const timer = setTimeout(abort, 60000);
     try {
-      const r = await fetch(`${environment.iaBaseUrl}/api${path}`, { method, signal: local.signal, cache: 'no-store', credentials: 'omit',
+      const r = await fetch(`${base}/api${path}`, { method, signal: local.signal, cache: 'no-store', credentials: 'omit',
         headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': typeof body === 'string' ? 'application/json' : body.type } : {}) }, body });
       console.info('[IA] Resultado', method, path.split('?')[0], r.status, Math.round(performance.now() - started), 'ms', r.headers.get('X-IA-Correlation'));
       if (!r.ok) {
@@ -71,7 +78,7 @@ export class InteligenciaHttpAdapter implements IaGateway {
   async evidence(s: IaScope, id: string, frame: number, signal: AbortSignal): Promise<Blob> { return (await this.request(s, `/sesiones/${id}/evidencias/${frame}`, 'GET', signal)).blob(); }
   async close(s: IaScope, id: string): Promise<void> { await this.request(s, `/sesiones/${id}`, 'DELETE', new AbortController().signal); }
   async history(s: IaScope): Promise<IaHistory[]> { const r = await firstValueFrom(this.http.get<Envelope<{ items: IaHistory[] }>>(this.base(s), { params: this.params(s), transferCache: false }).pipe(timeout(15000))); return this.unwrap(r).items ?? []; }
-  async save(s: IaScope, report: IaReport, review: string, key: string): Promise<void> {
-    this.unwrap(await firstValueFrom(this.http.post<Envelope<unknown>>(this.base(s), { comprobante: report.comprobante, resultado: review }, { params: this.params(s), headers: new HttpHeaders({ 'X-Idempotency-Key': key }) }).pipe(timeout(30000))));
+  async save(s: IaScope, report: IaReport, review: string, key: string, archivoIds: number[] = []): Promise<void> {
+    this.unwrap(await firstValueFrom(this.http.post<Envelope<unknown>>(this.base(s), { comprobante: report.comprobante, resultado: review, archivoIds }, { params: this.params(s), headers: new HttpHeaders({ 'X-Idempotency-Key': key }) }).pipe(timeout(30000))));
   }
 }
